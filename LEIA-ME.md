@@ -1,26 +1,40 @@
-# Mini Chrome — LEIA-ME (v2.2)
+# Mini Chrome — LEIA-ME (v2.3)
 
 App Android (Android 8 ou mais novo) que é **só um navegador em janela flutuante**: a tela inicial tem um botão grande **Iniciar** e, ao tocar nele, abre **apenas a janela do navegador** (estilo janela do Windows) por cima da home do Android e dos outros apps. A janela tem barra de título com minimizar, maximizar/restaurar e fechar, arrastar pelo título, **redimensionar pelas quatro bordas e pelo canto**, abas, barra de endereço com os **ícones do Chrome**, animações de abrir/fechar/minimizar/restaurar, vira uma **barrinha** quando minimizada e pede confirmação **"Você quer mesmo fechar?"** (no idioma escolhido) ao tocar no **✕**. Também pode ser definido como **navegador padrão** para abrir links, e funciona com **controle (gamepad)** sem mostrar nada sobre isso na interface.
 
-**Novidade da v2.2 (o que o dono pediu depois de testar a v2.1 no celular):** agora dá para abrir **várias janelas flutuantes ao mesmo tempo** (até 4), cada uma com as suas abas, posição, tamanho e a sua barrinha quando minimizada; a janela **continua visível e utilizável quando a tela gira** (ex.: ao entrar num jogo do Roblox que deita a tela); **enviar arquivos e imagens para sites** não fecha mais a janela nem entrega arquivo vazio (o arquivo é copiado para o app e entregue por um provedor próprio); a barra de endereço mostra **sugestões de pesquisa estilo Chrome** (histórico + sugestões do Google, com setas e toque); **copiar texto** foi reforçado (seleção por toque longo, item **Selecionar texto** no menu ⋮ e "Selecionar tudo"); há uma tela de **Transferências** (downloads com progresso, abrir, remover, limpar) e um **gerenciador de senhas** próprio (preencher e salvar com confirmação, criptografado) além do **login do Google** que passa a abrir no navegador do sistema.
+**Novidade da v2.3 (otimização — tudo o que você usa continua igual):** o app agora **para de verificar coisas quando não precisa** (rotação só a cada 5 s como reserva, e só com janela aberta e tela ligada; transferências só enquanto há download baixando), **pausa os WebViews com a tela apagada** e retoma ao acender, usa **um pool único de 3 threads em segundo plano** em vez de criar uma thread nova por consulta, mantém **cache em memória** do histórico de buscas, da lista de transferências e das senhas descriptografadas, **destrói WebViews de abas fechadas e de pop-ups** (removendo antes a interface JavaScript), **copia arquivos grandes de upload em segundo plano com progresso**, atualiza o painel de Transferências **só na linha que mudou** (sem recriar a lista), limpa uploads temporários antigos e o APK foi **minificado com R8 e otimizado com aapt2** — ficou **24,7 KB menor (−14,7%)** e o código ficou **28% menor**. Números antes/depois no `CHANGELOG.md`.
+**Novidades da v2.2 (continuam todas):** agora dá para abrir **várias janelas flutuantes ao mesmo tempo** (até 4), cada uma com as suas abas, posição, tamanho e a sua barrinha quando minimizada; a janela **continua visível e utilizável quando a tela gira** (ex.: ao entrar num jogo do Roblox que deita a tela); **enviar arquivos e imagens para sites** não fecha mais a janela nem entrega arquivo vazio (o arquivo é copiado para o app e entregue por um provedor próprio); a barra de endereço mostra **sugestões de pesquisa estilo Chrome** (histórico + sugestões do Google, com setas e toque); **copiar texto** foi reforçado (seleção por toque longo, item **Selecionar texto** no menu ⋮ e "Selecionar tudo"); há uma tela de **Transferências** (downloads com progresso, abrir, remover, limpar) e um **gerenciador de senhas** próprio (preencher e salvar com confirmação, criptografado) além do **login do Google** que passa a abrir no navegador do sistema.
 
-- **APK:** `MiniChrome-v2.2-debug.apk` — baixe na página de [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest) (debug assinado, 168.928 bytes, versionCode 5 / versionName 2.2)
-- **Código-fonte:** este repositório (`src/`, `res/`, `AndroidManifest.xml`, `build.sh`)
-- **Página do projeto:** https://aguythatmakevms.github.io/Mini-Chrome/
+- **APK:** `MiniChrome-v2.3-debug.apk` (gerado ao lado da pasta do projeto; debug assinado, 144.179 bytes, versionCode 6 / versionName 2.3)
+- **Código-fonte:** pasta `mini-chrome/` do repositório
 - **Pacote:** `com.thedarkone.minichrome`
 - **Nome do app:** Mini Chrome (ícone e nome na tela inicial)
 - **Android:** mínimo 8.0 (API 26), alvo API 35 (Android 15)
 - **Idiomas:** Português do Brasil, English e Español (126 textos no dicionário)
-- **SHA-256 do APK:** `76aaa201364d777675338c318879fb6b9d798e0522bb88a4cf61ec6455bb1cd9`
+- **SHA-256 do APK:** `7546c76b2c7990a95b5e26dccbfed8649b17254560969b498615c163ae57206b`
 
 ---
 
-## 1. O que mudou na v2.2
+## 1. O que mudou na v2.3
+- **Menos verificações em segundo plano (CPU/bateria):** a checagem de rotação da tela rodava a cada 0,8 s para sempre (75 vezes por minuto) mesmo sem janela aberta. Agora quem detecta a rotação é o **aviso do próprio Android** (`DisplayManager.DisplayListener` + `onConfigurationChanged`); o relógio é só uma **reserva a cada 5 s** (12/min) e só funciona com o serviço ativo, a **tela ligada** e **pelo menos uma janela aberta**. Sem janela ou com a tela apagada: **0 verificações/min**. A lista de **Transferências** só é consultada a cada 1 s enquanto o painel está aberto **e** há download em andamento; quando tudo terminou, quem avisa é o próprio gerenciador de downloads (**0 consultas/min**).
+- **Tela apagada pausa tudo:** ao apagar a tela, o app cancela a reserva de rotação, **pausa os WebViews** das janelas visíveis e ignora avisos de tela; ao acender, **retoma** os WebViews, reconfere a tela e reagenda a reserva. Janelas restauradas com a tela apagada já nascem pausadas. O receptor é desligado quando a última janela fecha.
+- **Transferências atualizam só a linha que mudou:** antes o painel era remontado inteiro a cada ~0,7 s; agora ele só é remontado quando entra/sai uma linha ou muda o status/nome, e o progresso reescreve **apenas o texto alterado** (benchmark: 21,9–30,8 ms → 1,2–1,6 ms por atualização; 145 views recriadas → 0, só 1 texto reescrito).
+- **Segundo plano organizado:** sugestões de pesquisa, busca de senhas salvas e limpeza de arquivos usam **um pool fixo de 3 threads** (antes era uma thread nova a cada consulta; 200 threads novas custam 86,5–96,5 ms contra 5,0–6,7 ms do pool).
+- **Caches em memória:** histórico de buscas, lista de transferências e a lista de senhas descriptografadas (com a chave) ficam em memória e só são relidos quando o valor salvo muda. Ganhos medidos: histórico ~20–30x, transferências ~110x, senhas ~1300–1700x mais rápido.
+- **WebViews liberados:** abas fechadas removem a interface JavaScript `MC` antes de `destroy()`; WebViews temporários de pop-up são destruídos depois de capturar o endereço; trocar de aba pausa a aba antiga e retoma a nova; listeners e clientes são limpos no fechamento.
+- **Uploads grandes sem travar a tela:** arquivos até 64 KB continuam sendo copiados na hora; os maiores são copiados em segundo plano com progresso a cada 64 KB e um aviso "Copiando arquivo… N%" no seletor (atualizado no máximo a cada 0,4 s). O site só recebe a resposta quando todas as cópias terminam.
+- **JSON e senhas fora da thread principal:** sugestões, salvar senha depois do login e procurar senha salva para a página rodam em segundo plano e voltam para a interface pelo `Handler` principal.
+- **Uploads temporários limpos:** ao iniciar, o app apaga da pasta de uploads arquivos com mais de 24 h e limita a pasta a 200 MB (em segundo plano).
+- **Animações:** um único interpolador é compartilhado por todas as animações (nada alocado por abertura/fechamento).
+- **APK menor:** minificação com **R8** (mantendo só os construtores dos componentes do manifesto, os métodos `@JavascriptInterface` e os atributos que o app lê por reflexão) e otimização de recursos do **aapt2** (`--shorten-resource-paths --collapse-resource-names --enable-sparse-encoding`), seguido de `zipalign` e assinatura. APK: 168.928 → **144.179 bytes**; `classes.dex`: 249.596 → **179.088 bytes**.
+- **Sem regressão nas rotinas puras:** `BrowserGeometry.refit`, JSON de transferências, histórico e sugestões ficaram iguais (dentro da margem de erro do benchmark).
+
+### Novidades da v2.2 (mantidas)
 
 - **Envio de arquivos corrigido:** ao escolher uma imagem/arquivo num site, o conteúdo é **copiado para o cache do app** com o nome e o tipo originais e entregue ao WebView por um **provedor de arquivos próprio** (`MiniFilesProvider`, `content://com.thedarkone.minichrome.files/...`, com permissão de leitura). Antes o site recebia um link temporário que podia chegar vazio; agora o site lê um arquivo real e completo. A janela **não some mais**: fica guardada enquanto o seletor está na frente e **volta visível e com foco** (o toque é reativado) assim que a escolha termina. Vários arquivos continuam funcionando, e a câmera do seletor também.
 - **Sugestões de pesquisa estilo Chrome:** ao digitar na barra de endereço aparece uma lista dentro da janela com o **histórico de buscas** e **sugestões do Google** (serviço de sugestões do Google, atualizado enquanto digita, com atraso curto). Dá para navegar com as **setas ↑/↓** do teclado, escolher com **toque** ou **Enter**, e há a opção **"Limpar histórico"** no fim da lista. Endereços (com ponto, `https://`, `site.com`) não abrem sugestões; texto normal abre.
 - **Copiar texto reforçado:** o toque longo na página usa a seleção do próprio Mini Chrome (JavaScript), com barra **Copiar · Selecionar tudo · ✕**; se o toque longo não pegar uma palavra (títulos, blocos, layouts modernos), o app seleciona o parágrafo/linha no ponto tocado. Novo item **"Selecionar texto"** no menu **⋮**: toque nele e depois toque no texto que quer copiar. Se não houver texto no ponto, aparece "Nenhum texto encontrado aqui." A seleção nativa do WebView (que atrapalhava na janela flutuante) continua bloqueada.
-- **Transferências (downloads):** novo painel no menu **⋮ → Transferências** com a lista de downloads: ícone, **nome**, **tamanho/progresso/data**, botões **Abrir** (quando concluído) e **Remover**, além de **Abrir pasta** (abre a pasta Downloads do aparelho), **Limpar lista** e **✕**. A lista se atualiza sozinha (a cada ~0,7 s enquanto aberta) e fica salva entre aberturas. Vazio mostra "Nenhuma transferência.".
+- **Transferências (downloads):** novo painel no menu **⋮ → Transferências** com a lista de downloads: ícone, **nome**, **tamanho/progresso/data**, botões **Abrir** (quando concluído) e **Remover**, além de **Abrir pasta** (abre a pasta Downloads do aparelho), **Limpar lista** e **✕**. A lista se atualiza sozinha (a cada 1 s e só enquanto há download em andamento, na v2.3) e fica salva entre aberturas. Vazio mostra "Nenhuma transferência.".
 - **Gerenciador de senhas e login:** o Mini Chrome detecta formulários de login nas páginas e mostra uma **barrinha de senha** no rodapé da janela: **"Preencher"** (quando já há senha salva para o site) ou **"Salvar senha"** (depois de você digitar e enviar o login). As senhas ficam **criptografadas com AES-GCM**, com a chave no **Android Keystore** do aparelho (alias `mc_pass_key`; se o aparelho não tiver Keystore, é usada uma chave AES aleatória guardada ofuscada nas preferências). O menu **⋮ → Senhas salvas** lista os sites/usuários (a senha nunca é mostrada), permite **Remover** e também tem **"Salvar senha desta página"** para salvar manualmente o que está preenchido. **Login do Google:** endereços de login do Google (`accounts.google.com` e afins) são abertos automaticamente no **navegador do sistema** (Chrome), com o aviso "Abrindo login do Google no navegador do sistema…", porque o Google bloqueia login dentro de WebViews.
 - **Várias janelas flutuantes:** menu **⋮ → Nova janela** e link **"＋ Nova janela"** na tela Iniciar. Até **4 janelas** ao mesmo tempo; cada uma tem as suas **abas**, o seu **tamanho e posição** (a nova abre em cascata, um pouco deslocada e menor), o seu botão de minimizar/maximizar/fechar e a sua **barrinha** quando minimizada (empilhadas). Fechar uma janela **não fecha as outras**; a última é que desliga o serviço. Tocar numa janela a traz para a frente e dá o foco; o **controle** age na janela ativa (o START minimiza/restaura a janela ativa). As abas de cada janela são salvas e restauradas. Ao tentar abrir a quinta aparece "Limite de 4 janelas abertas. Feche uma para abrir outra.".
 - **Rotação da tela corrigida:** o serviço agora acompanha as mudanças de tela (lista do `DisplayManager` + verificação periódica a cada 0,8 s) e **recalcula a posição e o tamanho de todas as janelas** (inclusive as maximizadas e as barrinhas) ao deitar/levantar a tela, sem recriar o WebView (a página não recarrega). A janela nunca fica fora da área visível; em modo imersivo (jogos) ela continua aparecendo e utilizável.
@@ -33,7 +47,7 @@ A v2.1 já tinha: envio de arquivos pelo seletor, câmera e microfone para sites
 1. Envie o APK para o celular (ou baixe direto nele).
 2. Abra o arquivo e permita "instalar apps desconhecidos" para o app de onde veio o arquivo (Gerenciador de Arquivos, Chrome etc.).
 3. Toque em **Instalar**. É um APK de teste (debug), então o Android pode pedir confirmação extra.
-4. Se você tinha a v1.x, a v2.0 ou a v2.1 instalada, a atualização por cima deve funcionar (mesma assinatura de debug); se o Android reclamar, desinstale a versão antiga e instale a v2.2.
+4. Se você tinha a v1.x, a v2.0, a v2.1 ou a v2.2 instalada, a atualização por cima deve funcionar (mesma assinatura de debug); se o Android reclamar, desinstale a versão antiga e instale a v2.3.
 
 ## 3. Primeira vez: idioma + configuração rápida
 
@@ -58,7 +72,7 @@ Se o app tiver sido aberto por um **link** (por exemplo, "Abrir com → Mini Chr
   - **Idioma** — volta à escolha de idioma (Português do Brasil, English, Español);
   - **Refazer configuração** — volta à configuração rápida;
   - **Acessibilidade (opcional) · Ativado/Desativado** — abre os ajustes de acessibilidade do Android.
-- No rodapé aparece **"Mini Chrome 2.2"** — esse texto é o gatilho do diagnóstico oculto do controle (7 toques, seção 13).
+- No rodapé aparece **"Mini Chrome 2.3"** — esse texto é o gatilho do diagnóstico oculto do controle (7 toques, seção 13).
 - O botão **Voltar** do Android, no menu ou na configuração aberta a partir do Iniciar, volta para a tela do Iniciar.
 - **Notificação "Mini Chrome ativo":** aparece enquanto há janela aberta ou minimizada, com os botões **Desligar** (fecha todas as janelas e para o serviço, sem confirmação) e **Navegador** (mostra ou restaura a janela ativa). Tocar na notificação abre a tela Iniciar. O texto muda entre "Janela do Mini Chrome aberta." e "Mini Chrome minimizado.".
 
@@ -192,7 +206,7 @@ Quando um site pede um arquivo — o clipe de anexo do ChatGPT, "anexar imagem",
    - qualquer arquivo → todos os arquivos;
    - **vários arquivos** quando o site permite seleção múltipla;
    - **câmera** quando o site pede captura e aceita só imagens (Android 10+): o seletor ganha a opção de tirar foto; a foto vai para a pasta **Pictures/MiniChrome** do aparelho.
-3. **Copia o(s) arquivo(s) escolhido(s)** para o cache interno do app, preservando o **nome** e o **tipo (MIME)** originais (nomes repetidos ganham `_1`, `_2`…; nomes com caracteres inválidos são limpos).
+3. **Copia o(s) arquivo(s) escolhido(s)** para o cache interno do app, preservando o **nome** e o **tipo (MIME)** originais (nomes repetidos ganham `_1`, `_2`…; nomes com caracteres inválidos são limpos). Na v2.3, arquivos acima de 64 KB são copiados em segundo plano com o aviso "Copiando arquivo… N%".
 4. **Entrega ao site** um endereço do provedor de arquivos do próprio Mini Chrome (`content://com.thedarkone.minichrome.files/...`), com permissão de leitura para o WebView. Assim o site lê um **arquivo real e completo** — não chega mais vazio — e o link não perde a permissão quando o seletor fecha.
 5. **Cancelou?** O site recebe "nenhum arquivo" (`null`) e o botão de anexo continua funcionando — não fica travado.
 6. **A janela volta** exatamente onde estava, **visível, com foco e recebendo toque**, quando o seletor fecha — ela não fecha nem some mais. (Se o seletor ficar aberto mais de 3 minutos sem resposta, o pedido expira e a janela volta.)
@@ -258,13 +272,13 @@ O app **não mostra nenhuma tela, botão, ícone ou texto sobre controle** — o
 
 Se o controle não estiver respondendo e você quiser ver o que está chegando:
 
-1. Na tela **Iniciar**, toque **7 vezes seguidas** no texto **"Mini Chrome 2.2"** do rodapé (o primeiro e o sétimo toque em até 2,5 s). A partir do 4º toque aparecem contadores "3…", "2…", "1…".
+1. Na tela **Iniciar**, toque **7 vezes seguidas** no texto **"Mini Chrome 2.3"** do rodapé (o primeiro e o sétimo toque em até 2,5 s). A partir do 4º toque aparecem contadores "3…", "2…", "1…".
 2. Aparece no canto inferior esquerdo um painel pequeno, monoespaçado, com:
    - **Diagnostico do controle**;
    - `janelas: N`, `janela: aberta | minimizada | fechada`, `foco: sim | nao`, `a11y: ligada | desligada`;
    - as últimas 9 linhas de eventos, por exemplo `controle[janela]: KEYCODE_BUTTON_A action=0 t=123456` (ou `controle[acessibilidade]`), `eixos: x=0.90 y=-0.50`, `arquivo: site pediu seletor (...)`, `site pediu permissao: microfone camera`.
 3. Use o controle: cada botão/eixo aparece na hora. Se o painel não mostrar nada quando você aperta um botão, o evento não está chegando ao app (controle não conectado, outro app consumindo, ou a janela sem foco e a acessibilidade desligada).
-4. Para desligar: 7 toques de novo em "Mini Chrome 2.2". A escolha fica salva; com o diagnóstico desligado, o painel não aparece no resto do app (e some se o serviço for encerrado).
+4. Para desligar: 7 toques de novo em "Mini Chrome 2.3". A escolha fica salva; com o diagnóstico desligado, o painel não aparece no resto do app (e some se o serviço for encerrado).
 
 ## 15. Navegador padrão (abrir links)
 
@@ -337,7 +351,7 @@ As **senhas** ficam em `mc_passwords`, criptografadas com AES-GCM (chave no Andr
 - **Várias janelas:** até 4. Cada janela é um conjunto próprio de WebViews (até 5 abas cada), então muitas janelas com muitas abas pesam na memória; feche as que não está usando. Cada janela tem a sua barrinha; elas são empilhadas na vertical.
 - **Rotação:** o reposicionamento é feito pelo serviço (lista do DisplayManager + verificação a cada 0,8 s); em aparelhos que demoram a avisar a rotação, a janela pode levar até ~0,8 s para se ajustar. Em apps que escondem overlays (ver abaixo) a janela continua escondida mesmo após girar.
 - **START com a janela minimizada/fechada depende da acessibilidade opcional.** Sem ela, o START só minimiza a janela aberta e os botões só chegam quando a janela está com o foco. Com a janela fechada e a acessibilidade desligada, o START não faz nada (use o botão Iniciar ou um link).
-- **Controle:** o analógico é tratado como "mouse" (cursor + A clica); não há rolagem por gesto nem teclado virtual pelo controle, e o mapeamento dos botões pode variar conforme o controle (alguns mandam o direcional como eixo HAT em vez de D-pad; nomes de botões como L1/R1/L2/R2 mudam entre marcas). Em alguns aparelhos, o sistema pode não entregar o START a um serviço de acessibilidade com a tela bloqueada ou em apps que capturam o botão. O painel de diagnóstico oculto (7 toques em "Mini Chrome 2.2") ajuda a ver o que está chegando.
+- **Controle:** o analógico é tratado como "mouse" (cursor + A clica); não há rolagem por gesto nem teclado virtual pelo controle, e o mapeamento dos botões pode variar conforme o controle (alguns mandam o direcional como eixo HAT em vez de D-pad; nomes de botões como L1/R1/L2/R2 mudam entre marcas). Em alguns aparelhos, o sistema pode não entregar o START a um serviço de acessibilidade com a tela bloqueada ou em apps que capturam o botão. O painel de diagnóstico oculto (7 toques em "Mini Chrome 2.3") ajuda a ver o que está chegando.
 - **O app não é um "navegador padrão" completo do Android 12+.** Ele tem o intent-filter de navegador e aparece na lista de navegador padrão, mas não usa a RoleManager (a tela de "Navegador padrão" do sistema varia por fabricante); o "Abrir com → Sempre" no link funciona em qualquer aparelho.
 - **Alguns apps escondem overlays.** No Android 12+ um app pode pedir ao sistema para ocultar sobreposições (apps de banco e alguns jogos fazem isso). Nesses apps a janela do Mini Chrome some enquanto eles estiverem em primeiro plano.
 - **O teclado pode cobrir a parte de baixo da janela.** A janela pede `adjustResize`, mas como é uma sobreposição flutuante o Android nem sempre encolhe a janela. Se o campo de endereço ou o conteúdo ficar atrás do teclado, arraste a janela pelo título para cima.
@@ -347,20 +361,23 @@ As **senhas** ficam em `mc_passwords`, criptografadas com AES-GCM (chave no Andr
 - **Depende do Android System WebView** (componente do Chrome/Android). Se ele estiver desatualizado ou desativado no aparelho, as páginas não carregam; a janela mostra "Não foi possível criar a página (WebView indisponível neste aparelho).".
 - **Android 8+ (API 26).** Em versões antigas não instala.
 - **Traduções:** inglês e espanhol cobrem todos os textos do app; marcas, o painel de diagnóstico oculto e o conteúdo dos sites ficam no original.
+- **Otimizações da v2.3 que só um aparelho físico confirma:** o consumo real de CPU e bateria, a fluidez real (60 fps), o tempo real de cópia de um arquivo grande no seletor do sistema e o aviso de progresso, o comportamento real de tela apagada/rotação/overlay, a economia real de memória dos WebViews e o funcionamento do APK minificado pelo R8 no aparelho (aqui ele foi conferido por `dexdump`, `apksigner`, `aapt2` e pelos testes nas classes sem minificação).
 - **Sem emulador ou celular no ambiente de desenvolvimento:** a validação foi feita com build real, `apksigner`, `aapt2`, testes JVM e testes Robolectric (Android simulado na JVM, com WebView do Robolectric). **Não foi testado em aparelho físico nesta entrega.** Em particular, só podem ser confirmados num celular de verdade: o seletor de arquivos do sistema abrindo por cima da janela e o site recebendo o arquivo copiado sem erro (ex.: anexar imagem no ChatGPT), o diálogo de permissão de câmera/microfone do Android, o toque longo/toque para selecionar e copiar texto na tela real, as sugestões do Google ao vivo enquanto digita, o DownloadManager baixando de verdade e o painel de Transferências abrindo o arquivo, o Android Keystore gravando e lendo a senha criptografada, o preenchimento/salvamento de senha em sites reais, o login do Google abrindo no navegador do sistema, a rotação/overlay/WebView em aparelho real (ex.: entrar no Roblox e a tela deitar), a janela em modo imersivo de jogos, o controle físico e o toque em várias janelas simultâneas.
 - **App não oficial**, feito por fãs; sem ligação com o Google/Chrome.
 
 ## 21. Código-fonte, build e testes
 
 ```
-mini-chrome/                    # raiz deste repositório
+mini-chrome/
 ├── AndroidManifest.xml        # VIEW http/https (BROWSABLE), OverlayService (specialUse), KeyAccessibilityService,
 │                              # FileChooserActivity e PermissionActivity (transparentes), MiniFilesProvider, permissões
-├── build.sh                   # aapt2 + javac + d8 + zipalign + apksigner → ../MiniChrome-v2.2-debug.apk
+├── build.sh                   # aapt2 + javac + R8 (minify) + aapt2 optimize + zipalign + apksigner → ../MiniChrome-v2.3-debug.apk
+├── proguard-rules.pro         # regras do R8 (componentes do manifesto, @JavascriptInterface, atributos)
 ├── debug.keystore             # keystore debug
 ├── res/                       # ícone mipmap (estilo Chrome), textos da notificação, tema, acessibilidade (pt/en/es)
 ├── src/com/thedarkone/minichrome/
 │   ├── StartActivity.java     # tela Iniciar, primeiro acesso (idioma + configuração), links (VIEW), menu, "＋ Nova janela", gatilho do diagnóstico
+│   ├── Bg.java                # pool fixo de 3 threads em segundo plano + envio para a thread principal
 │   ├── OverlayService.java    # serviço em primeiro plano: até 4 janelas (abas, geometria, barrinha e sessão próprias),
 │   │                          # z-order/foco, animações, confirmação, notificação, seletor de arquivos, permissões de sites,
 │   │                          # controle (janela + acessibilidade), diagnóstico, rotação (DisplayManager + verificação)
@@ -372,7 +389,7 @@ mini-chrome/                    # raiz deste repositório
 │   ├── DownloadsManager.java  # DownloadManager + receiver + polling + lista salva (Transferências)
 │   ├── LoginScripts.java      # scripts JS: detectar formulário, preencher, ler campos preenchidos; siteKey; detectar URL do Google
 │   ├── PasswordStore.java     # senhas criptografadas AES-GCM (Android Keystore, fallback de chave local)
-│   ├── FileStore.java         # lógica pura: nome seguro, nome único, MIME por extensão, copiar arquivo
+│   ├── FileStore.java         # nome seguro, nome único, MIME por extensão, copiar arquivo (síncrono ou em segundo plano com progresso), limpeza de uploads antigos
 │   ├── MiniFilesProvider.java # ContentProvider próprio (content://com.thedarkone.minichrome.files/...) para o WebView
 │   ├── FileChooserSpec.java   # lógica pura: tipos aceitos pelo site → tipos do seletor, múltiplos, captura
 │   ├── FileChooserHelper.java # monta o Intent do seletor (ACTION_GET_CONTENT) e abre a Activity transparente
@@ -393,17 +410,20 @@ mini-chrome/                    # raiz deste repositório
 │   ├── IconView.java          # ícones vetoriais em Canvas (lupa, microfone, câmera/Lens, estrela, abas, ⋮, casinha, cadeado, download, relógio, chave, lixeira, janela, etc.)
 │   ├── ChromeLogo.java, ChromeLogoView.java  # logo redondo estilo Chrome
 ├── test/BrowserLogicTest.java         # testes JVM (geometria, barra de endereço, idiomas, FileChooserSpec, SelectionScripts, MiniJson, Suggestions, Downloads, LoginScripts, refit)
+├── test/Bench.java                    # benchmark JVM (geometria, JSON, histórico, sugestões, threads)
+├── test-robolectric/BenchRobo.java    # benchmark Robolectric antes/depois (caches, painel de transferências)
 ├── test-robolectric/UiSmokeTest.java  # testes Robolectric (telas, janela, controle, foco, diálogo, serviço, acessibilidade,
-│                                      # seletor de arquivos, permissões de sites, seleção/cópia, diagnóstico, várias janelas, rotação, sugestões, transferências, senhas, FileStore)
-└── tools/run-tests.sh                 # roda os testes JVM e Robolectric (sem Gradle)
+│                                      # seletor de arquivos, permissões de sites, seleção/cópia, diagnóstico, várias janelas, rotação, sugestões, transferências, senhas, FileStore,
+│                                      # v2.3: atualização parcial/polling condicional, tela apagada, cópia em segundo plano)
+└── tools/run-tests.sh                 # roda os testes JVM e Robolectric (sem Gradle); tools/bench.sh e tools/bench-robo.sh rodam os benchmarks
 ```
 
-**Compilar:** `./build.sh` na raiz do repositório (precisa do Android SDK em `$ANDROID_SDK_ROOT`, por padrão `/workspace/android-sdk`, com a plataforma `android-35` e `build-tools/35.0.0`; em máquina ARM64 o script usa `qemu-x86_64-static` para o aapt2/zipalign). Gera `../MiniChrome-v2.2-debug.apk` (versionCode 5, versionName 2.2); use `OUT=caminho/app.apk ./build.sh` para escolher o destino. O `debug.keystore` é criado na primeira compilação e não vai para o repositório.
+**Compilar:** `./build.sh` na raiz do repositório (precisa do Android SDK em `$ANDROID_SDK_ROOT`, por padrão `/workspace/android-sdk`; em máquina ARM64 o script usa `qemu-x86_64-static` para o aapt2/zipalign). Gera `../MiniChrome-v2.3-debug.apk` (versionCode 6, versionName 2.3).
 
 **Testes** (rode `./tools/run-tests.sh` depois do `./build.sh`, porque o build limpa a pasta `build/`):
 
 - `test/BrowserLogicTest.java` — **280 verificações OK** na JVM: geometria da janela (posição inicial, mover, redimensionar, limites da tela, tamanho mínimo, maximizar/restaurar, minimizar, paisagem e tela pequena, redimensionar pelas 4 bordas e pelo canto, maximizado ignora redimensionar, **refit na rotação**), barra de endereço (`site.com` → https, `www.` → https, busca no Google, `about:`, exibição sem esquema, host, esquema, página inicial padrão Google), dicionário de idiomas (chaves presentes nos 3 idiomas, normalização de códigos), **FileChooserSpec** (null/vazio → `*/*`, `image/*` sozinho não usa EXTRA_MIME_TYPES, captura só com imagem, lista mista → `*/*` + EXTRA_MIME_TYPES, extensões, parâmetros `;q=0.9`, duplicados, inválidos, `image/x-*` → `image/*`, docx), **SelectionScripts** (scripts de palavra/parágrafo/estender/selecionar tudo/ler/limpar; parser JSON), **MiniJson** (escape, null, números, objetos achatados, arrays), **Suggestions** (URL de sugestões por idioma, histórico sem repetir com limite, remover, ordenar, endereço x busca), **Downloads** (estados, tamanho/data, JSON, atualizar/remover, limite), **LoginScripts** (siteKey com URL completa/www/porta, detecção de URL de login do Google, scripts).
-- `test-robolectric/UiSmokeTest.java` — **40 testes OK** com Robolectric (Android simulado na JVM, com os recursos binários do APK): os 32 testes da v2.1 (dicionário e troca de idioma, primeiro acesso, configuração, tela Iniciar, links, confirmação de fechar, barrinha, geometria/sessão, abas, ícones do Chrome e foco, controle, acessibilidade, serviço, seletor de arquivos e permissões de sites, seleção/cópia, diagnóstico) **mais 8 novos da v2.2**:
+- `test-robolectric/UiSmokeTest.java` — **43 testes OK** com Robolectric (Android simulado na JVM, com os recursos binários do APK): os 32 testes da v2.1 (dicionário e troca de idioma, primeiro acesso, configuração, tela Iniciar, links, confirmação de fechar, barrinha, geometria/sessão, abas, ícones do Chrome e foco, controle, acessibilidade, serviço, seletor de arquivos e permissões de sites, seleção/cópia, diagnóstico) **mais 8 da v2.2 e 3 novos da v2.3**:
   33. `overlayNewWindowMenuAndLimit` — menu **⋮ → Nova janela** cria a 2ª janela na hierarquia, abre até 4 e não passa do limite;
   34. `overlayCloseOneWindowKeepsOthers` — fechar uma janela não fecha as outras e a sessão é mantida;
   35. `overlayMinimizeOneWindowKeepsOtherVisible` — minimizar uma janela mantém a outra visível e com a sua barrinha;
@@ -411,17 +431,21 @@ mini-chrome/                    # raiz deste repositório
   37. `browserSuggestionsFromHistoryAndRemote` — sugestões do histórico + remotas, sem repetir, setas, escolher vira busca no Google, endereço não abre sugestões, limpar histórico;
   38. `browserTransfersPanelShowsDownloads` — painel de Transferências com nome, tamanho/estado, Abrir, Remover e "Nenhuma transferência.";
   39. `passwordsSaveFillAndRemove` — salvar senha criptografada, achar pelo host, Senhas salvas sem mostrar a senha, Remover;
-  40. `fileStoreSanitizesAndCopies` — nome seguro, nome único (`_1`), MIME por extensão e cópia de arquivo.
+  40. `fileStoreSanitizesAndCopies` — nome seguro, nome único (`_1`), MIME por extensão e cópia de arquivo;
+  41. `transfersPanelUpdatesRowInPlaceAndPollOnlyWhileRunning` — o painel atualiza só a linha alterada, mantém as mesmas views e só consulta o gerenciador enquanto há download em andamento;
+  42. `screenOffStopsRotationFallbackAndScreenOnResumes` — tela apagada cancela a reserva de rotação e pausa os WebViews; tela acesa retoma e reagenda;
+  43. `fileStoreCopiesLargeFileInBackgroundWithProgress` — arquivo grande é copiado em segundo plano, com progresso e conclusão na thread principal.
 
 Os testes acharam e ajudaram a corrigir bugs reais antes das entregas (botão do menu duplicado, fechamento de aba não ativa, na v2 o `requestFocus` na raiz que roubava o foco do campo de endereço, na v2.1 o `image/x-*` do FileChooserSpec e o formato do número no script de seleção, e na v2.2 a ordem de compilação/testes que mostrou `siteKey` não aplicado no `PasswordStore` antigo e o rebuild do painel de Transferências após remover).
 
-**Validação do APK (v2.2):**
+**Validação do APK (v2.3):**
 
 - `apksigner verify --verbose` → `Verifies`; assinatura v2 e v3 ok (CN=Android Debug).
-- `aapt2 dump badging` → `package: name='com.thedarkone.minichrome' versionCode='5' versionName='2.2'`, `minSdkVersion:'26'`, `targetSdkVersion:'35'`, `application-label:'Mini Chrome'`, `launchable-activity: com.thedarkone.minichrome.StartActivity`; permissões `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, `CAMERA`, `WRITE_EXTERNAL_STORAGE`/`READ_EXTERNAL_STORAGE` (maxSdk 28); `uses-feature` não obrigatórias: `android.hardware.camera`, `android.hardware.camera.autofocus`, `android.hardware.microphone`, `android.hardware.touchscreen`.
+- `aapt2 dump badging` → `package: name='com.thedarkone.minichrome' versionCode='6' versionName='2.3'`, `minSdkVersion:'26'`, `targetSdkVersion:'35'`, `application-label:'Mini Chrome'`, `launchable-activity: com.thedarkone.minichrome.StartActivity`; permissões `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, `CAMERA`, `WRITE_EXTERNAL_STORAGE`/`READ_EXTERNAL_STORAGE` (maxSdk 28); `uses-feature` não obrigatórias: `android.hardware.camera`, `android.hardware.camera.autofocus`, `android.hardware.microphone`, `android.hardware.touchscreen`.
 - Manifesto (xmltree): `StartActivity` com `ACTION_MAIN/LAUNCHER` e `ACTION_VIEW` + `DEFAULT` + `BROWSABLE` + `http`/`https`; `OverlayService` `exported=false`, `foregroundServiceType=specialUse`; `KeyAccessibilityService` `exported=true` com `BIND_ACCESSIBILITY_SERVICE`; `FileChooserActivity` e `PermissionActivity` `exported=false`, `taskAffinity=""`, `excludeFromRecents=true`, tema transparente; **`MiniFilesProvider`** `exported=false`, `authorities="com.thedarkone.minichrome.files"`, `grantUriPermissions=true`; `configChanges` das activities com `density`.
-- 13 arquivos no APK. Tamanho: **168.928 bytes (165 KB)**. SHA-256: `76aaa201364d777675338c318879fb6b9d798e0522bb88a4cf61ec6455bb1cd9`.
+- 13 arquivos no APK. Tamanho: **144.179 bytes (141 KB)** (v2.2: 168.928 bytes). `classes.dex`: **179.088 bytes** (v2.2: 249.596), 84 classes. SHA-256: `7546c76b2c7990a95b5e26dccbfed8649b17254560969b498615c163ae57206b`.
+- `dexdump`: os 6 componentes do manifesto (`StartActivity`, `OverlayService`, `KeyAccessibilityService`, `FileChooserActivity`, `PermissionActivity`, `MiniFilesProvider`) estão no dex, e o método `loginSubmit` da interface JavaScript também.
 
 ---
 
-**Mini Chrome 2.2** · app não oficial, sem ligação com o Google/Chrome.
+**Mini Chrome 2.3** · app não oficial, sem ligação com o Google/Chrome.
