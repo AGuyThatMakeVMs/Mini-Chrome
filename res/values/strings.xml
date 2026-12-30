@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mini Chrome</string>
+    <string name="channel_name">Mini Chrome</string>
+    <string name="channel_desc">Mantém a janela do Mini Chrome aberta por cima dos outros apps.</string>
+    <string name="notif_title">Mini Chrome ativo</string>
+    <string name="notif_text">Janela do Mini Chrome aberta.</string>
+    <string name="notif_stop">Desligar</string>
+    <string name="notif_browser">Navegador</string>
+    <string name="accessibility_desc">Permite abrir ou minimizar a janela do Mini Chrome por atalhos externos.</string>
+</resources>
