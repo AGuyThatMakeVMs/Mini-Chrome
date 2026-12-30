@@ -4,8 +4,8 @@
 #      OUT=/caminho/app.apk ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=4
-VERSION_NAME=2.1
+VERSION_CODE=5
+VERSION_NAME=2.2
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/workspace/android-sdk}}"
 if [ ! -d "$SDK" ]; then
   echo "Android SDK nao encontrado em '$SDK'. Defina ANDROID_SDK_ROOT (ou instale em /workspace/android-sdk)." >&2

@@ -1,6 +1,10 @@
 import com.thedarkone.minichrome.AddressBar;
 import com.thedarkone.minichrome.BrowserGeometry;
 import com.thedarkone.minichrome.FileChooserSpec;
+import com.thedarkone.minichrome.MiniJson;
+import com.thedarkone.minichrome.Suggestions;
+import com.thedarkone.minichrome.Downloads;
+import com.thedarkone.minichrome.LoginScripts;
 import com.thedarkone.minichrome.SelectionScripts;
 /** Teste de unidade na JVM (sem Android) da barra de endereço e da geometria da janela do Mini Chrome. */
 public class BrowserLogicTest {
@@ -322,6 +326,127 @@ public class BrowserLogicTest {
         eq("sel parse vazio literal", null, SelectionScripts.parseJsonString(""));
         eq("sel parse texto puro", "texto", SelectionScripts.parseJsonString("texto"));
         eq("sel parse barra", "a/b", SelectionScripts.parseJsonString("\"a\\/b\""));
+
+        // ---------------- v2.2: MiniJson ----------------
+        eq("json quote", "\"a\\\"b\\nc\"", MiniJson.quote("a\"b\nc"));
+        eq("json quote nulo", "null", MiniJson.quote(null));
+        eq("json array", "[\"a\",\"b\"]", MiniJson.encodeArray(java.util.Arrays.asList("a", "b")));
+        eq("json array vazio", "[]", MiniJson.encodeArray(new java.util.ArrayList<String>()));
+        eq("json parseString", "olá \"mundo\"", MiniJson.parseString("\"ol\\u00e1 \\\"mundo\\\"\""));
+        eq("json parseString null", null, MiniJson.parseString("null"));
+        java.util.List<String> arr = MiniJson.parseStringArray("[\"x\",\"y\\nz\",\"\"]");
+        eq("json parseStringArray tam", 3, arr.size());
+        eq("json parseStringArray 1", "y\nz", arr.get(1));
+        eq("json parseStringArray vazio", 0, MiniJson.parseStringArray("[]").size());
+        eq("json parseStringArray null", 0, MiniJson.parseStringArray(null).size());
+        eq("json toLong", 42L, MiniJson.toLong("42", -1L));
+        eq("json toLong inválido", -1L, MiniJson.toLong("abc", -1L));
+        java.util.Map<String, String> flat = MiniJson.parseFlatObject("{\"a\":\"1\",\"b\":\"dois\"}");
+        eq("json flat a", "1", flat.get("a"));
+        eq("json flat b", "dois", flat.get("b"));
+        java.util.List<String> objs = MiniJson.splitObjectArray("[{\"a\":\"1\"},{\"a\":\"2\"}]");
+        eq("json splitObjectArray", 2, objs.size());
+        eq("json splitObjectArray 2", "{\"a\":\"2\"}", objs.get(1));
+
+        // ---------------- v2.2: Suggestions ----------------
+        eq("suggest url", "https://suggestqueries.google.com/complete/search?client=firefox&hl=pt&q=roblox%20mm2", Suggestions.suggestUrl("roblox mm2", "pt-BR"));
+        java.util.List<String> sg = Suggestions.parseSuggest("[\"mm2\",[\"mm2 valores\",\"mm2 trade\"]]");
+        eq("suggest parse tam", 2, sg.size());
+        eq("suggest parse 1", "mm2 valores", sg.get(0));
+        eq("suggest parse inválido", 0, Suggestions.parseSuggest("nada").size());
+        eq("suggest parse vazio", 0, Suggestions.parseSuggest(null).size());
+        java.util.List<String> hist = new java.util.ArrayList<>();
+        for (int i = 0; i < 35; i++) hist = Suggestions.pushHistory(hist, "pesquisa " + i);
+        eq("suggest histórico limitado", Suggestions.MAX_HISTORY, hist.size());
+        eq("suggest histórico mais novo primeiro", "pesquisa 34", hist.get(0));
+        hist = Suggestions.pushHistory(hist, "pesquisa 34");
+        eq("suggest histórico sem repetir", Suggestions.MAX_HISTORY, hist.size());
+        eq("suggest histórico repetido vai para o topo", "pesquisa 34", hist.get(0));
+        java.util.List<String> f = Suggestions.filterHistory(java.util.Arrays.asList("roblox mm2", "valor mm2", "outro"), "mm2");
+        eq("suggest filtro histórico", 2, f.size());
+        eq("suggest filtro 1", "roblox mm2", f.get(0));
+        eq("suggest filtro vazio devolve tudo", 3, Suggestions.filterHistory(java.util.Arrays.asList("a", "b", "c"), "").size());
+        java.util.List<String> merged = Suggestions.merge(java.util.Arrays.asList("mm2"), java.util.Arrays.asList("mm2", "mm2 valores", "mm2 trade", "mm2 valores"));
+        eq("suggest merge sem repetir", 3, merged.size());
+        eq("suggest merge ordem", "mm2 valores", merged.get(1));
+        eq("suggest merge limite", Suggestions.MAX_ITEMS, Suggestions.merge(new java.util.ArrayList<String>(), java.util.Arrays.asList("1","2","3","4","5","6","7","8","9","10")).size());
+        java.util.List<String> rm = Suggestions.removeHistory(java.util.Arrays.asList("a", "b", "c"), "b");
+        eq("suggest remove histórico", 2, rm.size());
+        eq("suggest looksLikeAddress url", true, Suggestions.looksLikeAddress("darkvalues-mm2.pages.dev"));
+        eq("suggest looksLikeAddress http", true, Suggestions.looksLikeAddress("https://exemplo.com"));
+        eq("suggest looksLikeAddress frase", false, Suggestions.looksLikeAddress("mm2 valores"));
+
+        // ---------------- v2.2: Downloads ----------------
+        eq("downloads formatSize bytes", "512 B", Downloads.formatSize(512));
+        eq("downloads formatSize KB", "1,5 KB", Downloads.formatSize(1536));
+        eq("downloads formatSize MB", "2,0 MB", Downloads.formatSize(2L * 1024 * 1024));
+        eq("downloads formatSize GB", "1,0 GB", Downloads.formatSize(1024L * 1024 * 1024));
+        Downloads.Entry de = new Downloads.Entry(7L, "foto.png", "https://x/foto.png", "image/png", 1700000000000L);
+        de.total = 1000; de.done = 250; de.status = Downloads.STATUS_RUNNING;
+        eq("downloads percent", 25, de.percent());
+        eq("downloads isRunning", true, de.isRunning());
+        java.util.List<Downloads.Entry> dl = new java.util.ArrayList<>();
+        dl = Downloads.push(dl, de);
+        Downloads.Entry de2 = new Downloads.Entry(8L, "video.mp4", "https://x/v.mp4", "video/mp4", 1700000001000L);
+        de2.total = 5000; de2.done = 5000; de2.status = Downloads.STATUS_DONE;
+        dl = Downloads.push(dl, de2);
+        String dlJson = Downloads.toJson(dl);
+        java.util.List<Downloads.Entry> dl2 = Downloads.fromJson(dlJson);
+        eq("downloads json ida e volta", 2, dl2.size());
+        eq("downloads json nome", "video.mp4", dl2.get(0).name);
+        eq("downloads json status", Downloads.STATUS_DONE, dl2.get(0).status);
+        eq("downloads json total", 5000L, dl2.get(0).total);
+        eq("downloads json mais novo primeiro", 8L, dl2.get(0).id);
+        eq("downloads find", "foto.png", Downloads.find(dl2, 7L).name);
+        eq("downloads update", true, Downloads.update(dl2, 7L, 1000, 1000, Downloads.STATUS_DONE));
+        eq("downloads update percent", 100, Downloads.find(dl2, 7L).percent());
+        eq("downloads update inexistente", false, Downloads.update(dl2, 99L, 1, 1, 1));
+        dl2 = Downloads.remove(dl2, 8L);
+        eq("downloads remove", 1, dl2.size());
+        eq("downloads fromJson inválido", 0, Downloads.fromJson("xxx").size());
+        eq("downloads formatDate vazio", "", Downloads.formatDate(0));
+
+        // ---------------- v2.2: LoginScripts ----------------
+        eq("login google accounts", true, LoginScripts.isGoogleLoginUrl("https://accounts.google.com/v3/signin/identifier"));
+        eq("login google youtube", true, LoginScripts.isGoogleLoginUrl("https://accounts.youtube.com/accounts/SetSID"));
+        eq("login google myaccount", true, LoginScripts.isGoogleLoginUrl("https://myaccount.google.com/"));
+        eq("login google outro", false, LoginScripts.isGoogleLoginUrl("https://google.com/search?q=x"));
+        eq("login google falso", false, LoginScripts.isGoogleLoginUrl("https://evil.com/accounts.google.com"));
+        eq("login siteKey host", "chatgpt.com", LoginScripts.siteKey("https://chatgpt.com/auth/login"));
+        eq("login siteKey www", "chatgpt.com", LoginScripts.siteKey("www.chatgpt.com"));
+        eq("login siteKey vazio", "", LoginScripts.siteKey(""));
+        eq("login parseDetect", "github.com", LoginScripts.parseDetect("\"github.com|1|octocat|0\"")[0]);
+        eq("login parseDetect temSenha", "1", LoginScripts.parseDetect("\"github.com|1|octocat|0\"")[1]);
+        eq("login parseDetect preenchida", "0", LoginScripts.parseDetect("\"github.com|1|octocat|0\"")[3]);
+        eq("login parseDetect nulo", null, LoginScripts.parseDetect("null"));
+        eq("login parseCollect usuario", "ana", LoginScripts.parseCollect("\"site.com|ana|segredo\"")[1]);
+        eq("login parseCollect senha", "segredo", LoginScripts.parseCollect("\"site.com|ana|segredo\"")[2]);
+        eq("login parseFillResult true", true, LoginScripts.parseFillResult("1"));
+        eq("login parseFillResult false", false, LoginScripts.parseFillResult("0"));
+        eq("login parseFillResult null", false, LoginScripts.parseFillResult(null));
+        eq("login detect script", true, LoginScripts.detect().contains("password"));
+        eq("login hook script", true, LoginScripts.hook().contains("loginSubmit"));
+        eq("login fill script", true, LoginScripts.fill("a", "b").contains("a"));
+        eq("login collect script", true, LoginScripts.collect().contains("return"));
+
+        // ---------------- v2.2: BrowserGeometry.refit (rotação) ----------------
+        BrowserGeometry gr = new BrowserGeometry();
+        gr.setScreen(1080, 2400, 80, 100);
+        gr.setMinSize(600, 700);
+        gr.placeDefault();
+        int rx = gr.x(), ry = gr.y(), rw = gr.w(), rh = gr.h();
+        eq("refit retrato: dentro da tela", true, rx >= 0 && ry >= 80 && rx + rw <= 1080 && ry + rh <= 2300);
+        gr.refit(2400, 1080, 80, 60);
+        eq("refit paisagem: largura dentro", true, gr.x() >= 0 && gr.x() + gr.w() <= 2400);
+        eq("refit paisagem: altura dentro", true, gr.y() >= 80 && gr.y() + gr.h() <= 1020);
+        eq("refit paisagem: não fica minúscula", true, gr.w() >= 600 && gr.h() >= 700);
+        gr.setMaximized(true);
+        gr.refit(1080, 2400, 80, 100);
+        eq("refit maximizada volta ao tamanho da tela", "0,0,1080,2400", rect(gr.current()));
+        gr.setMaximized(false);
+        gr.refit(2400, 1080, 80, 60);
+        eq("refit restaurada: cabe na paisagem", true, gr.x() + gr.w() <= 2400 && gr.y() + gr.h() <= 1020);
+        eq("refit mantém placed", true, gr.placed());
         System.out.println("BrowserLogicTest: " + passed + " verificações OK, " + failed + " falharam");
         if (failed > 0) System.exit(1);
     }

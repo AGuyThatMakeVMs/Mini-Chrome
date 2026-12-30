@@ -27,7 +27,10 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
@@ -51,12 +54,17 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.UnsupportedEncodingException;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,6 +100,10 @@ public class BrowserWindow extends FrameLayout {
         default void onGamepadMotion(float ax, float ay) { }
         /** Botão de microfone tocado sem permissão do Android: o serviço pede a permissão e chama startVoiceSearchNow(). */
         default void onVoicePermissionRequested() { }
+        /** v2.2: usuário tocou nesta janela (o serviço a torna ativa e traz para a frente). */
+        default void onWindowTouched() { }
+        /** v2.2: menu "Nova janela". */
+        default void onNewWindowRequested() { }
     }
 
     public static final int MAX_TABS = 5;
@@ -166,6 +178,41 @@ public class BrowserWindow extends FrameLayout {
     private boolean cursorVisible = false;
     private long lastJoyTime = 0;
     private long lastMotionDiag = 0;
+
+    // ---- v2.2: sugestões de pesquisa ----
+    private LinearLayout suggestPanel;
+    private LinearLayout suggestList;
+    private final List<String> suggestItems = new ArrayList<>();
+    private int suggestSelected = -1;
+    private boolean suppressSuggest = false;
+    private boolean suggestOpen = false;
+    private int suggestSeq = 0;
+    private Runnable pendingSuggestFetch;
+    private String suggestQuery = "";
+    /** Desligado nos testes para não abrir conexão de rede de verdade. */
+    public static volatile boolean remoteSuggestEnabled = true;
+
+    // ---- v2.2: seleção de texto (modo "toque no texto") ----
+    private boolean selectingTextMode = false;
+    private boolean selWantToast = false;
+
+    // ---- v2.2: transferências e senhas ----
+    private LinearLayout transfersPanel;
+    private LinearLayout transfersList;
+    private boolean transfersOpen = false;
+    private Runnable transfersPoll;
+    private LinearLayout passwordsPanel;
+    private LinearLayout passwordsList;
+    private boolean passwordsOpen = false;
+    private LinearLayout autofillBar;
+    private TextView autofillText, autofillPrimary, autofillSecondary;
+    private int autofillMode = 0; // 0 nenhum, 1 preencher, 2 salvar
+    private String autofillSite = "", autofillUser = "", autofillPass = "";
+    private final Runnable downloadsChanged = new Runnable() {
+        @Override public void run() {
+            if (transfersOpen) rebuildTransfersPanel();
+        }
+    };
 
     private SpeechRecognizer recognizer;
 
@@ -248,6 +295,8 @@ public class BrowserWindow extends FrameLayout {
         buildMenu();
         buildBookmarksPanel();
         buildSwitcherPanel();
+        buildTransfersPanel();
+        buildPasswordsPanel();
         buildProgressAndContent();
 
         // bordas para redimensionar (ficam por cima do conteúdo, finas)
@@ -475,12 +524,17 @@ public class BrowserWindow extends FrameLayout {
                 BrowserTab t = activeTab();
                 if (t == null) return;
                 if (hasFocus) {
+                    suppressSuggest = true;
                     address.setText(t.url != null ? t.url : "");
+                    suppressSuggest = false;
                     address.setSelection(address.getText().length());
                     showKeyboard(address);
                     if (cb != null) cb.onAddressFocused();
                 } else {
+                    hideSuggestions();
+                    suppressSuggest = true;
                     address.setText(t.url != null ? AddressBar.display(t.url) : "");
+                    suppressSuggest = false;
                 }
             }
         });
@@ -489,9 +543,32 @@ public class BrowserWindow extends FrameLayout {
                 if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE
                         || actionId == EditorInfo.IME_ACTION_SEARCH
                         || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
-                    navigateFromAddress();
+                    if (suggestOpen && suggestSelected >= 0 && suggestSelected < suggestItems.size()) {
+                        chooseSuggestion(suggestItems.get(suggestSelected));
+                    } else {
+                        navigateFromAddress();
+                    }
                     return true;
                 }
+                return false;
+            }
+        });
+        // v2.2: sugestões de pesquisa estilo Chrome (histórico + Google Suggest)
+        address.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (suppressSuggest || !address.hasFocus()) return;
+                onAddressTyped(s == null ? "" : s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        address.setOnKeyListener(new OnKeyListener() {
+            @Override public boolean onKey(View v, int keyCode, KeyEvent event) {
+                if (event == null || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (!suggestOpen) return false;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) { moveSuggestion(1); return true; }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP) { moveSuggestion(-1); return true; }
+                if (keyCode == KeyEvent.KEYCODE_ESCAPE) { hideSuggestions(); return true; }
                 return false;
             }
         });
@@ -536,8 +613,23 @@ public class BrowserWindow extends FrameLayout {
         menuRow(menuPanel, IconView.PLUS, "Nova aba", new Runnable() {
             @Override public void run() { addTab(homeUrl(), true); }
         });
+        menuRow(menuPanel, IconView.WINDOW, "Nova janela", new Runnable() {
+            @Override public void run() { if (cb != null) cb.onNewWindowRequested(); }
+        });
         menuRow(menuPanel, IconView.STAR, "Favoritos", new Runnable() {
             @Override public void run() { setBookmarksOpen(true); }
+        });
+        menuRow(menuPanel, IconView.DOWNLOAD, "Transferências", new Runnable() {
+            @Override public void run() { setTransfersOpen(true); }
+        });
+        menuRow(menuPanel, IconView.KEY, "Senhas salvas", new Runnable() {
+            @Override public void run() { setPasswordsOpen(true); }
+        });
+        menuRow(menuPanel, IconView.LOCK, "Salvar senha desta página", new Runnable() {
+            @Override public void run() { savePasswordFromPage(); }
+        });
+        menuRow(menuPanel, IconView.SEARCH, "Selecionar texto", new Runnable() {
+            @Override public void run() { armSelectTextMode(); }
         });
         menuRow(menuPanel, IconView.FORWARD, "Avançar", new Runnable() {
             @Override public void run() { goForward(); }
@@ -784,6 +876,50 @@ public class BrowserWindow extends FrameLayout {
         errorView.addView(retry, rlp);
 
         content.addView(errorView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+        // v2.2: lista de sugestões da barra de endereço (por cima do WebView, dentro da janela)
+        suggestPanel = new LinearLayout(getContext());
+        suggestPanel.setOrientation(LinearLayout.VERTICAL);
+        suggestPanel.setBackgroundColor(0xFF23262B);
+        suggestPanel.setElevation(dp(8));
+        suggestPanel.setVisibility(GONE);
+        suggestList = new LinearLayout(getContext());
+        suggestList.setOrientation(LinearLayout.VERTICAL);
+        suggestPanel.addView(suggestList, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        LayoutParams sglp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        content.addView(suggestPanel, sglp);
+
+        // v2.2: barra de preencher/salvar senha (aparece no rodapé do conteúdo)
+        autofillBar = new LinearLayout(getContext());
+        autofillBar.setOrientation(LinearLayout.HORIZONTAL);
+        autofillBar.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable afbg = new GradientDrawable();
+        afbg.setColor(0xF2282A2E);
+        afbg.setCornerRadius(dp(14));
+        afbg.setStroke(Math.max(1, dp(1)), C_LINE);
+        autofillBar.setBackground(afbg);
+        autofillBar.setElevation(dp(6));
+        autofillBar.setPadding(dp(12), dp(4), dp(4), dp(4));
+        autofillBar.setVisibility(GONE);
+        autofillText = new TextView(getContext());
+        autofillText.setTextColor(C_TEXT);
+        autofillText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        autofillText.setSingleLine(true);
+        autofillText.setEllipsize(TextUtils.TruncateAt.END);
+        autofillBar.addView(autofillText, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        autofillPrimary = selectionButton("Preencher", new OnClickListener() {
+            @Override public void onClick(View v) { onAutofillPrimary(); }
+        });
+        autofillBar.addView(autofillPrimary);
+        autofillSecondary = selectionButton(L.s("Agora não"), new OnClickListener() {
+            @Override public void onClick(View v) { hideAutofillBar(); }
+        });
+        autofillBar.addView(autofillSecondary);
+        LayoutParams aflp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        aflp.bottomMargin = dp(10);
+        aflp.leftMargin = dp(8);
+        aflp.rightMargin = dp(8);
+        content.addView(autofillBar, aflp);
     }
 
     private void buildSelectionBar() {
@@ -854,6 +990,577 @@ public class BrowserWindow extends FrameLayout {
     }
 
     public boolean isMaximized() { return maximized; }
+
+    // ------------------------------------------------------------------ v2.2: sugestões de pesquisa
+
+    /** Chamado quando o usuário digita na barra de endereço: histórico local na hora + Google Suggest. */
+    public void showSuggestions(String typed) {
+        String query = typed == null ? "" : typed.trim();
+        if (query.isEmpty()) {
+            List<String> hist = Suggestions.filterHistory(Settings.get(getContext()).searchHistory(), "");
+            if (hist.isEmpty()) { hideSuggestions(); return; }
+            suggestQuery = "";
+            suggestSelected = -1;
+            suggestItems.clear();
+            suggestItems.addAll(hist);
+            showSuggestPanel();
+            return;
+        }
+        if (Suggestions.looksLikeAddress(query)) { hideSuggestions(); return; }
+        suggestQuery = query;
+        suggestSelected = -1;
+        List<String> hist = Suggestions.filterHistory(Settings.get(getContext()).searchHistory(), query);
+        suggestItems.clear();
+        suggestItems.addAll(hist);
+        showSuggestPanel();
+        scheduleRemoteSuggest(query);
+    }
+
+    private void scheduleRemoteSuggest(final String query) {
+        if (!remoteSuggestEnabled) return;
+        final int seq = ++suggestSeq;
+        final String lang = L.get();
+        if (pendingSuggestFetch != null) handler.removeCallbacks(pendingSuggestFetch);
+        pendingSuggestFetch = new Runnable() {
+            @Override public void run() {
+                pendingSuggestFetch = null;
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final List<String> remote = fetchRemoteSuggestions(query, lang);
+                        if (remote == null || remote.isEmpty()) return;
+                        handler.post(new Runnable() {
+                            @Override public void run() {
+                                if (seq != suggestSeq || !suggestOpen) return;
+                                applyRemoteSuggestions(query, remote);
+                            }
+                        });
+                    }
+                }).start();
+            }
+        };
+        handler.postDelayed(pendingSuggestFetch, 160);
+    }
+
+    private static List<String> fetchRemoteSuggestions(String query, String lang) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(Suggestions.suggestUrl(query, lang));
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(1200);
+            conn.setReadTimeout(1200);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            if (conn.getResponseCode() != 200) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) { sb.append(line); if (sb.length() > 20000) break; }
+            br.close();
+            return Suggestions.parseSuggest(sb.toString());
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            try { if (conn != null) conn.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** Junta o histórico local com as sugestões remotas recebidas do Google. */
+    public void applyRemoteSuggestions(String query, List<String> remote) {
+        if (query == null || remote == null || !suggestOpen) return;
+        if (!query.equals(suggestQuery)) return;
+        List<String> hist = Suggestions.filterHistory(Settings.get(getContext()).searchHistory(), query);
+        List<String> merged = Suggestions.merge(hist, remote);
+        suggestItems.clear();
+        suggestItems.addAll(merged);
+        if (suggestSelected >= suggestItems.size()) suggestSelected = -1;
+        rebuildSuggestRows();
+    }
+
+    private void showSuggestPanel() {
+        if (suggestPanel == null) return;
+        suggestOpen = true;
+        suggestPanel.setVisibility(VISIBLE);
+        try { suggestPanel.bringToFront(); } catch (Throwable ignored) {}
+        rebuildSuggestRows();
+    }
+
+    /** TextWatcher da barra de endereço: mostra sugestões enquanto o campo tem foco. */
+    private void onAddressTyped(String q) {
+        if (suppressSuggest) return;
+        if (address == null || !address.hasFocus()) return;
+        showSuggestions(q);
+    }
+
+    /** Fecha a lista de sugestões. */
+    public void hideSuggestions() {
+        if (pendingSuggestFetch != null) { handler.removeCallbacks(pendingSuggestFetch); pendingSuggestFetch = null; }
+        suggestSeq++;
+        suggestOpen = false;
+        suggestSelected = -1;
+        suggestQuery = "";
+        suggestItems.clear();
+        if (suggestPanel != null) suggestPanel.setVisibility(GONE);
+    }
+
+    public boolean isSuggestOpen() { return suggestOpen; }
+    public List<String> suggestionItems() { return new ArrayList<>(suggestItems); }
+    public int selectedSuggestion() { return suggestSelected; }
+
+    /** Move a seleção na lista de sugestões (setas do teclado/controle). */
+    public void moveSuggestion(int dir) {
+        if (!suggestOpen || suggestItems.isEmpty()) return;
+        int n = suggestItems.size();
+        if (suggestSelected < 0) suggestSelected = dir > 0 ? 0 : n - 1;
+        else suggestSelected = (suggestSelected + dir + n) % n;
+        String text = suggestItems.get(suggestSelected);
+        suppressSuggest = true;
+        address.setText(text);
+        address.setSelection(address.getText().length());
+        suppressSuggest = false;
+        rebuildSuggestRows();
+    }
+
+    /** Escolhe uma sugestão: coloca no campo, fecha a lista e navega/pesquisa. */
+    public void chooseSuggestion(String text) {
+        if (text == null) return;
+        suppressSuggest = true;
+        address.setText(text);
+        address.setSelection(address.getText().length());
+        suppressSuggest = false;
+        hideSuggestions();
+        navigateFromAddress();
+    }
+
+    private void rebuildSuggestRows() {
+        if (suggestList == null) return;
+        suggestList.removeAllViews();
+        List<String> history = Settings.get(getContext()).searchHistory();
+        if (suggestItems.isEmpty()) {
+            if (!suggestQuery.isEmpty()) addSuggestRow(suggestQuery, IconView.SEARCH, -1, true);
+        } else {
+            for (int i = 0; i < suggestItems.size(); i++) {
+                String it = suggestItems.get(i);
+                addSuggestRow(it, history.contains(it) ? IconView.CLOCK : IconView.SEARCH, i, false);
+            }
+        }
+        if (!history.isEmpty()) addSuggestClearRow();
+    }
+
+    private void addSuggestRow(final String text, int icon, final int index, final boolean searchAction) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        row.setClickable(true);
+        if (index >= 0 && index == suggestSelected) row.setBackgroundColor(0x334A90FF);
+        else row.setBackground(pressBg(0, Color.TRANSPARENT, 0x2EFFFFFF));
+        row.addView(new IconView(getContext(), icon, C_DIM), new LinearLayout.LayoutParams(dp(17), dp(17)));
+        TextView tv = new TextView(getContext());
+        tv.setText(text);
+        tv.setTextColor(C_TEXT);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(11);
+        row.addView(tv, tlp);
+        row.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                if (searchAction) { hideSuggestions(); navigateFromAddress(); }
+                else chooseSuggestion(text);
+            }
+        });
+        suggestList.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addSuggestClearRow() {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        row.setClickable(true);
+        row.setBackground(pressBg(0, Color.TRANSPARENT, 0x2EFFFFFF));
+        row.addView(new IconView(getContext(), IconView.TRASH, C_DIM), new LinearLayout.LayoutParams(dp(17), dp(17)));
+        TextView tv = new TextView(getContext());
+        tv.setText(L.s("Limpar histórico"));
+        tv.setTextColor(C_DIM);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = dp(11);
+        row.addView(tv, tlp);
+        row.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                Settings.get(getContext()).clearSearchHistory();
+                if (cb != null) cb.onToast(L.s("Histórico de pesquisa limpo"));
+                hideSuggestions();
+            }
+        });
+        suggestList.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    // ------------------------------------------------------------------ v2.2: transferências (downloads)
+
+    private void buildTransfersPanel() {
+        transfersPanel = new LinearLayout(getContext());
+        transfersPanel.setOrientation(LinearLayout.VERTICAL);
+        transfersPanel.setBackgroundColor(C_FRAME);
+        transfersPanel.setPadding(dp(8), dp(6), dp(8), dp(8));
+        transfersPanel.setVisibility(GONE);
+        transfersList = new LinearLayout(getContext());
+        transfersList.setOrientation(LinearLayout.VERTICAL);
+        transfersPanel.addView(transfersList, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        column.addView(transfersPanel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    public boolean isTransfersOpen() { return transfersOpen; }
+
+    public void setTransfersOpen(boolean open) {
+        transfersOpen = open;
+        if (open) {
+            setMenuOpen(false);
+            setBookmarksOpen(false);
+            setSwitcherOpen(false);
+            setPasswordsOpen(false);
+            try { DownloadsManager.refresh(getContext()); } catch (Throwable ignored) {}
+            rebuildTransfersPanel();
+            startTransfersPoll();
+        } else {
+            stopTransfersPoll();
+        }
+        transfersPanel.setVisibility(open ? VISIBLE : GONE);
+    }
+
+    private void startTransfersPoll() {
+        stopTransfersPoll();
+        transfersPoll = new Runnable() {
+            @Override public void run() {
+                if (!transfersOpen) return;
+                try { DownloadsManager.refresh(getContext()); } catch (Throwable ignored) {}
+                if (transfersOpen) {
+                    rebuildTransfersPanel();
+                    handler.postDelayed(this, 700);
+                }
+            }
+        };
+        handler.postDelayed(transfersPoll, 700);
+    }
+
+    private void stopTransfersPoll() {
+        if (transfersPoll != null) { handler.removeCallbacks(transfersPoll); transfersPoll = null; }
+    }
+
+    public void rebuildTransfersPanel() {
+        if (transfersPanel == null || transfersList == null) return;
+        transfersList.removeAllViews();
+        LinearLayout header = new LinearLayout(getContext());
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(getContext());
+        title.setText(L.s("Transferências"));
+        title.setTextColor(C_DIM);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView folder = selectionButton(L.s("Abrir pasta"), new OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!DownloadsManager.openFolder(getContext()) && cb != null) cb.onToast(L.s("Não foi possível abrir a pasta de downloads."));
+            }
+        });
+        header.addView(folder);
+        TextView clear = selectionButton(L.s("Limpar lista"), new OnClickListener() {
+            @Override public void onClick(View v) { DownloadsManager.clear(getContext()); }
+        });
+        header.addView(clear);
+        TextView close = selectionButton("✕", new OnClickListener() {
+            @Override public void onClick(View v) { setTransfersOpen(false); }
+        });
+        header.addView(close);
+        transfersList.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        List<Downloads.Entry> list = Settings.get(getContext()).downloads();
+        if (list.isEmpty()) {
+            TextView empty = new TextView(getContext());
+            empty.setText(L.s("Nenhuma transferência."));
+            empty.setTextColor(C_DIM);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            empty.setPadding(dp(6), dp(8), dp(6), dp(8));
+            transfersList.addView(empty);
+            return;
+        }
+        for (final Downloads.Entry e : list) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(6), dp(7), dp(2), dp(7));
+            row.addView(new IconView(getContext(), IconView.DOWNLOAD, e.isDone() ? C_ACCENT : C_DIM), new LinearLayout.LayoutParams(dp(17), dp(17)));
+            LinearLayout texts = new LinearLayout(getContext());
+            texts.setOrientation(LinearLayout.VERTICAL);
+            TextView name = new TextView(getContext());
+            name.setText(e.name == null ? "" : e.name);
+            name.setTextColor(C_TEXT);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            texts.addView(name);
+            TextView detail = new TextView(getContext());
+            detail.setText(transferDetail(e));
+            detail.setTextColor(C_DIM);
+            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            detail.setSingleLine(true);
+            texts.addView(detail);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(9);
+            row.addView(texts, tlp);
+            if (e.isDone()) {
+                TextView open = selectionButton(L.s("Abrir"), new OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (!DownloadsManager.open(getContext(), e) && cb != null) cb.onToast(L.s("Não foi possível abrir o arquivo."));
+                    }
+                });
+                row.addView(open);
+            }
+            TextView rm = selectionButton(L.s("Remover"), new OnClickListener() {
+                @Override public void onClick(View v) {
+                    DownloadsManager.remove(getContext(), e.id);
+                    if (cb != null) cb.onToast(L.s("Transferência removida"));
+                }
+            });
+            row.addView(rm);
+            transfersList.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    /** Linha de detalhe: tamanho/progresso/status + data. */
+    private String transferDetail(Downloads.Entry e) {
+        StringBuilder sb = new StringBuilder();
+        if (e.isDone()) {
+            sb.append(L.s("Concluído"));
+            if (e.total > 0) sb.append(" · ").append(Downloads.formatSize(e.total));
+        } else if (e.status == Downloads.STATUS_FAILED) {
+            sb.append(L.s("Falhou"));
+        } else {
+            sb.append(L.s("Baixando…"));
+            if (e.total > 0) sb.append(" ").append(e.percent()).append("% · ").append(Downloads.formatSize(e.done)).append(" / ").append(Downloads.formatSize(e.total));
+            else if (e.done > 0) sb.append(" · ").append(Downloads.formatSize(e.done));
+        }
+        String d = Downloads.formatDate(e.time);
+        if (!d.isEmpty()) sb.append(" · ").append(d);
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ v2.2: senhas e login
+
+    private void buildPasswordsPanel() {
+        passwordsPanel = new LinearLayout(getContext());
+        passwordsPanel.setOrientation(LinearLayout.VERTICAL);
+        passwordsPanel.setBackgroundColor(C_FRAME);
+        passwordsPanel.setPadding(dp(8), dp(6), dp(8), dp(8));
+        passwordsPanel.setVisibility(GONE);
+        passwordsList = new LinearLayout(getContext());
+        passwordsList.setOrientation(LinearLayout.VERTICAL);
+        passwordsPanel.addView(passwordsList, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        column.addView(passwordsPanel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    public boolean isPasswordsOpen() { return passwordsOpen; }
+
+    public void setPasswordsOpen(boolean open) {
+        passwordsOpen = open;
+        if (open) {
+            setMenuOpen(false);
+            setBookmarksOpen(false);
+            setSwitcherOpen(false);
+            setTransfersOpen(false);
+            rebuildPasswordsPanel();
+        }
+        passwordsPanel.setVisibility(open ? VISIBLE : GONE);
+    }
+
+    public void rebuildPasswordsPanel() {
+        if (passwordsPanel == null || passwordsList == null) return;
+        passwordsList.removeAllViews();
+        LinearLayout header = new LinearLayout(getContext());
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(getContext());
+        title.setText(L.s("Senhas salvas"));
+        title.setTextColor(C_DIM);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = selectionButton("✕", new OnClickListener() {
+            @Override public void onClick(View v) { setPasswordsOpen(false); }
+        });
+        header.addView(close);
+        passwordsList.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        List<PasswordStore.Entry> list = PasswordStore.get(getContext()).list();
+        if (list.isEmpty()) {
+            TextView empty = new TextView(getContext());
+            empty.setText(L.s("Nenhuma senha salva."));
+            empty.setTextColor(C_DIM);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            empty.setPadding(dp(6), dp(8), dp(6), dp(8));
+            passwordsList.addView(empty);
+            return;
+        }
+        for (final PasswordStore.Entry e : list) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(6), dp(7), dp(2), dp(7));
+            row.addView(new IconView(getContext(), IconView.KEY, C_ACCENT), new LinearLayout.LayoutParams(dp(17), dp(17)));
+            LinearLayout texts = new LinearLayout(getContext());
+            texts.setOrientation(LinearLayout.VERTICAL);
+            TextView site = new TextView(getContext());
+            site.setText(e.site == null ? "" : e.site);
+            site.setTextColor(C_TEXT);
+            site.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            site.setSingleLine(true);
+            texts.addView(site);
+            TextView user = new TextView(getContext());
+            String u = (e.user == null || e.user.isEmpty()) ? L.s("Senha") : e.user;
+            user.setText(u + " · ••••••••");
+            user.setTextColor(C_DIM);
+            user.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            user.setSingleLine(true);
+            user.setEllipsize(TextUtils.TruncateAt.END);
+            texts.addView(user);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(9);
+            row.addView(texts, tlp);
+            TextView rm = selectionButton(L.s("Remover"), new OnClickListener() {
+                @Override public void onClick(View v) {
+                    PasswordStore.get(getContext()).remove(e.site, e.user);
+                    rebuildPasswordsPanel();
+                    if (cb != null) cb.onToast(L.s("Senha removida."));
+                }
+            });
+            row.addView(rm);
+            passwordsList.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    /** Mostra a barra de preencher (mode 1) ou salvar (mode 2) senha. */
+    private void showAutofillBar(int mode, String site, String user, String pass) {
+        if (autofillBar == null) return;
+        autofillMode = mode;
+        autofillSite = site == null ? "" : site;
+        autofillUser = user == null ? "" : user;
+        autofillPass = pass == null ? "" : pass;
+        if (mode == 1) {
+            autofillText.setText(L.s("Preencher senha de ") + autofillSite);
+            autofillPrimary.setText(L.s("Preencher"));
+        } else {
+            autofillText.setText(L.s("Salvar senha?") + " " + autofillSite + (autofillUser.isEmpty() ? "" : " (" + autofillUser + ")"));
+            autofillPrimary.setText(L.s("Salvar"));
+        }
+        autofillBar.setVisibility(VISIBLE);
+        try { autofillBar.bringToFront(); } catch (Throwable ignored) {}
+    }
+
+    public void hideAutofillBar() {
+        autofillMode = 0;
+        autofillSite = autofillUser = autofillPass = "";
+        if (autofillBar != null) autofillBar.setVisibility(GONE);
+    }
+
+    public boolean isAutofillBarVisible() { return autofillBar != null && autofillBar.getVisibility() == VISIBLE; }
+    public String autofillSite() { return autofillSite; }
+
+    private void onAutofillPrimary() {
+        if (autofillMode == 1) {
+            final String user = autofillUser, pass = autofillPass;
+            BrowserTab t = activeTab();
+            WebView web = t != null ? t.web : null;
+            hideAutofillBar();
+            if (web == null) return;
+            try {
+                web.evaluateJavascript(LoginScripts.fill(user, pass), new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) {
+                        if (!LoginScripts.parseFillResult(value) && cb != null) cb.onToast(L.s("Nenhum formulário de senha encontrado."));
+                    }
+                });
+            } catch (Throwable ignored) {}
+        } else if (autofillMode == 2) {
+            PasswordStore.get(getContext()).save(autofillSite, autofillUser, autofillPass);
+            hideAutofillBar();
+            if (cb != null) cb.onToast(L.s("Senha salva."));
+            if (passwordsOpen) rebuildPasswordsPanel();
+        }
+    }
+
+    /** Chamado pelo JavaScript (window.MC.loginSubmit) quando o usuário envia um formulário com senha. */
+    private void onLoginSubmit(String site, String user, String pass) {
+        if (pass == null || pass.isEmpty()) return;
+        String fallback = (activeTab() != null && activeTab().url != null) ? AddressBar.host(activeTab().url) : "";
+        String s = LoginScripts.siteKey(site != null && !site.isEmpty() ? site : fallback);
+        if (s.isEmpty()) return;
+        PasswordStore ps = PasswordStore.get(getContext());
+        PasswordStore.Entry saved = ps.find(s);
+        if (saved != null && saved.pass != null && saved.pass.equals(pass)) return;
+        showAutofillBar(2, s, user == null ? "" : user, pass);
+    }
+
+    /** Menu "Salvar senha desta página": lê usuário/senha digitados no formulário atual. */
+    private void savePasswordFromPage() {
+        BrowserTab t = activeTab();
+        final WebView web = t != null ? t.web : null;
+        if (web == null) return;
+        try {
+            web.evaluateJavascript(LoginScripts.collect(), new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String value) {
+                    String[] p = LoginScripts.parseCollect(value);
+                    if (p == null || p.length < 3 || p[2] == null || p[2].isEmpty()) {
+                        if (cb != null) cb.onToast(L.s("Nenhum formulário de senha encontrado."));
+                        return;
+                    }
+                    showAutofillBar(2, LoginScripts.siteKey(p[0]), p[1], p[2]);
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    /** Após a página carregar: instala o gancho de envio e oferece preencher senha salva. */
+    private void onPageForLogin(WebView view, String url) {
+        if (view == null || url == null) return;
+        if (!AddressBar.isWebUrl(url)) return;
+        try { view.evaluateJavascript(LoginScripts.hook(), null); } catch (Throwable ignored) {}
+        try {
+            view.evaluateJavascript(LoginScripts.detect(), new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String value) {
+                    String[] p = LoginScripts.parseDetect(value);
+                    if (p == null || p.length < 4) return;
+                    if (!"1".equals(p[1])) return;
+                    if ("1".equals(p[3])) return; // senha já preenchida: não interrompe
+                    PasswordStore.Entry saved = PasswordStore.get(getContext()).find(p[0]);
+                    if (saved == null) return;
+                    showAutofillBar(1, LoginScripts.siteKey(p[0]), saved.user, saved.pass);
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    /** Ponte JavaScript: o site chama window.MC.loginSubmit(site, usuario, senha) ao enviar o login. */
+    private final class LoginBridge {
+        @JavascriptInterface public void loginSubmit(final String site, final String user, final String pass) {
+            handler.post(new Runnable() {
+                @Override public void run() { onLoginSubmit(site, user, pass); }
+            });
+        }
+    }
+
+    /** v2.2: bloqueia o menu/seleção nativo do WebView (não funciona bem em janela flutuante). */
+    private static final class MiniWebView extends WebView {
+        MiniWebView(Context c) { super(c); }
+        @Override public ActionMode startActionMode(ActionMode.Callback cb) { return null; }
+        @Override public ActionMode startActionMode(ActionMode.Callback cb, int type) { return null; }
+        @Override public boolean performLongClick() { return true; }
+    }
+
+    /** Menu "Selecionar texto": o próximo toque no texto seleciona o parágrafo e abre a barra Copiar. */
+    public void armSelectTextMode() {
+        selectingTextMode = true;
+        if (cb != null) cb.onToast(L.s("Toque no texto que quer copiar."));
+    }
+    public boolean isSelectingTextMode() { return selectingTextMode; }
 
     // ------------------------------------------------------------------ abas
 
@@ -1007,7 +1714,7 @@ public class BrowserWindow extends FrameLayout {
 
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView(final BrowserTab tab) {
-        WebView w = new WebView(getContext());
+        MiniWebView w = new MiniWebView(getContext());
         w.setFocusable(true);
         w.setFocusableInTouchMode(true);
         WebSettings s = w.getSettings();
@@ -1044,7 +1751,8 @@ public class BrowserWindow extends FrameLayout {
         w.setBackgroundColor(C_PAGE);
         w.setVerticalScrollBarEnabled(true);
         w.setHorizontalScrollBarEnabled(false);
-        w.setLongClickable(true);
+        w.setLongClickable(false);
+        w.addJavascriptInterface(new LoginBridge(), "MC");
         w.setHapticFeedbackEnabled(true);
         w.setOnTouchListener(webSelectionTouch);
 
@@ -1076,6 +1784,7 @@ public class BrowserWindow extends FrameLayout {
                 tab.canGoBack = view.canGoBack();
                 tab.canGoForward = view.canGoForward();
                 try { CookieManager.getInstance().flush(); } catch (Throwable ignored) {}
+                onPageForLogin(view, url);
                 if (tab == activeTab()) {
                     updateLoadingUi();
                     updateNavButtons();
@@ -1219,8 +1928,14 @@ public class BrowserWindow extends FrameLayout {
 
     private void openPopup(String url) {
         if (url == null || url.isEmpty()) return;
-        if (AddressBar.isWebUrl(url)) addTab(url, true);
-        else cb.onExternalUrl(url);
+        if (AddressBar.isWebUrl(url)) {
+            if (LoginScripts.isGoogleLoginUrl(url)) { openGoogleLoginExternally(url); return; }
+            addTab(url, true);
+        } else cb.onExternalUrl(url);
+    }
+    private void openGoogleLoginExternally(String url) {
+        cb.onToast(L.s("Abrindo login do Google no navegador do sistema…"));
+        cb.onExternalUrl(url);
     }
 
     private void startDownload(String url, String userAgent, String contentDisposition, String mimetype) {
@@ -1230,28 +1945,21 @@ public class BrowserWindow extends FrameLayout {
         }
         try {
             String name = URLUtil.guessFileName(url, contentDisposition, mimetype);
-            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-            if (mimetype != null) req.setMimeType(mimetype);
-            if (userAgent != null) req.addRequestHeader("User-Agent", userAgent);
-            try {
-                String cookie = CookieManager.getInstance().getCookie(url);
-                if (cookie != null) req.addRequestHeader("Cookie", cookie);
-            } catch (Throwable ignored) {}
-            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
-            DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm == null) throw new IllegalStateException("sem DownloadManager");
-            dm.enqueue(req);
-            cb.onToast(L.s("Download iniciado: ") + name);
+            String cookie = null;
+            try { cookie = CookieManager.getInstance().getCookie(url); } catch (Throwable ignored) {}
+            Downloads.Entry e = DownloadsManager.enqueue(getContext(), url, userAgent, contentDisposition, mimetype);
+            if (e == null) throw new IllegalStateException("fila cheia");
+            cb.onToast(L.s("Download iniciado: ") + (e.name != null ? e.name : name));
+            if (transfersOpen) rebuildTransfersPanel();
         } catch (Throwable t) {
             cb.onToast(L.s("Não foi possível baixar este arquivo."));
         }
     }
-
     /** Decide se a URL abre no WebView ou em outro app. Devolve true se foi tratada fora. */
     private boolean handleNavigation(BrowserTab tab, String url) {
         if (url == null || url.isEmpty()) return true;
         if (AddressBar.isWebUrl(url)) {
+            if (LoginScripts.isGoogleLoginUrl(url)) { openGoogleLoginExternally(url); return true; }
             tab.url = url;
             if (tab == activeTab()) updateAddressFromTab();
             return false;
@@ -1356,9 +2064,13 @@ public class BrowserWindow extends FrameLayout {
     private void navigateFromAddress() {
         String raw = address.getText().toString();
         String url = AddressBar.toUrl(raw);
+        hideSuggestions();
         hideKeyboard();
         address.clearFocus();
         if (url == null) { updateAddressFromTab(); return; }
+        if (!Suggestions.looksLikeAddress(raw.trim())) {
+            try { Settings.get(getContext()).addSearchHistory(raw.trim()); } catch (Throwable ignored) {}
+        }
         BrowserTab t = activeTab();
         if (t == null) { addTab(url, true); return; }
         loadInTab(t, url);
@@ -1541,6 +2253,8 @@ public class BrowserWindow extends FrameLayout {
         if (open) {
             setBookmarksOpen(false);
             setSwitcherOpen(false);
+            setTransfersOpen(false);
+            setPasswordsOpen(false);
         }
     }
 
@@ -1549,6 +2263,8 @@ public class BrowserWindow extends FrameLayout {
         if (open) {
             setMenuOpen(false);
             setSwitcherOpen(false);
+            setTransfersOpen(false);
+            setPasswordsOpen(false);
             rebuildBookmarksPanel();
         }
         bookmarksPanel.setVisibility(open ? VISIBLE : GONE);
@@ -1559,6 +2275,8 @@ public class BrowserWindow extends FrameLayout {
         if (open) {
             setMenuOpen(false);
             setBookmarksOpen(false);
+            setTransfersOpen(false);
+            setPasswordsOpen(false);
             rebuildSwitcherPanel();
         }
         switcherPanel.setVisibility(open ? VISIBLE : GONE);
@@ -1786,6 +2504,7 @@ public class BrowserWindow extends FrameLayout {
     /** Destrói todos os WebViews (ao fechar a janela ou desligar o serviço). */
     public void destroy() {
         handler.removeCallbacksAndMessages(null);
+        try { DownloadsManager.removeListener(downloadsChanged); } catch (Throwable ignored) {}
         hideKeyboard();
         try { if (recognizer != null) { recognizer.destroy(); recognizer = null; } } catch (Throwable ignored) {}
         try { CookieManager.getInstance().flush(); } catch (Throwable ignored) {}
@@ -1818,6 +2537,7 @@ public class BrowserWindow extends FrameLayout {
             if (!(v instanceof WebView) || e == null) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (cb != null) cb.onWindowTouched();
                     if (selTouchSlop <= 0) selTouchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
                     selectionWeb = (WebView) v;
                     selDownX = e.getX();
@@ -1848,6 +2568,15 @@ public class BrowserWindow extends FrameLayout {
                         evalSelection(selectionWeb, SelectionScripts.extendSelectionTo(e.getX() / d, e.getY() / d));
                         return true;
                     }
+                    if (selectingTextMode) {
+                        selectingTextMode = false;
+                        float d2 = getResources().getDisplayMetrics().density;
+                        selectionBarForAddress = false;
+                        selectionText = null;
+                        selWantToast = true;
+                        evalSelection(selectionWeb, SelectionScripts.selectParagraphAt(e.getX() / d2, e.getY() / d2));
+                        return true;
+                    }
                     return false;
                 case MotionEvent.ACTION_CANCEL:
                     handler.removeCallbacks(selLongPressRunnable);
@@ -1876,6 +2605,7 @@ public class BrowserWindow extends FrameLayout {
         float d = getResources().getDisplayMetrics().density;
         selectionBarForAddress = false;
         selectionText = null;
+        selWantToast = false;
         evalSelection(web, SelectionScripts.selectWordAt(selDownX / d, selDownY / d));
     }
 
@@ -1895,6 +2625,8 @@ public class BrowserWindow extends FrameLayout {
     public void handleJsSelectionResult(String json) {
         String text = SelectionScripts.parseJsonString(json);
         if (text == null) {
+            if (selWantToast && cb != null) cb.onToast(L.s("Nenhum texto encontrado aqui."));
+            selWantToast = false;
             if (isSelectionBarVisible()) hideSelectionBar();
             return;
         }
@@ -2025,6 +2757,9 @@ public class BrowserWindow extends FrameLayout {
     /** Trata o botão Voltar do Android: volta na página; se não der, minimiza a janela. */
     public boolean handleBack() {
         if (isSelectionBarVisible()) { hideSelectionBar(); return true; }
+        if (suggestOpen) { hideSuggestions(); return true; }
+        if (transfersOpen) { setTransfersOpen(false); return true; }
+        if (passwordsOpen) { setPasswordsOpen(false); return true; }
         if (menuOpen) { setMenuOpen(false); return true; }
         if (bookmarksOpen) { setBookmarksOpen(false); return true; }
         if (switcherOpen) { setSwitcherOpen(false); return true; }
@@ -2045,6 +2780,7 @@ public class BrowserWindow extends FrameLayout {
         @Override public boolean onTouch(View v, MotionEvent e) {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (cb != null) cb.onWindowTouched();
                     downX = lastX = e.getRawX();
                     downY = lastY = e.getRawY();
                     accX = accY = 0;

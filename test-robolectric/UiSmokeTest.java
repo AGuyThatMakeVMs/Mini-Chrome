@@ -63,6 +63,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -331,7 +332,7 @@ public class UiSmokeTest {
         collectTexts(act.getWindow().getDecorView(), after);
         assertTrue(hasTextContaining(after, "Start"));
         assertTrue(hasTextContaining(after, "More options"));
-        assertTrue(hasTextContaining(after, "Mini Chrome 2.1"));
+        assertTrue(hasTextContaining(after, "Mini Chrome 2.2"));
         assertFalse(hasTextContaining(after, "Valores"));
         assertFalse(hasTextContaining(after, "Trade"));
         assertFalse(hasTextContaining(after, "Miras"));
@@ -1364,7 +1365,7 @@ public class UiSmokeTest {
         Settings st = Settings.get(app);
         st.setDiagGamepad(false);
         StartActivity act = Robolectric.buildActivity(StartActivity.class).setup().get();
-        View ver = findClickable(act.getWindow().getDecorView(), "Mini Chrome 2.1");
+        View ver = findClickable(act.getWindow().getDecorView(), "Mini Chrome 2.2");
         assertNotNull(ver);
         for (int i = 0; i < 6; i++) ver.performClick();
         assertFalse("6 toques ainda não ativam", st.diagGamepad());
@@ -1376,5 +1377,249 @@ public class UiSmokeTest {
         List<String> texts = new ArrayList<>();
         collectTexts(act.getWindow().getDecorView(), texts);
         assertFalse(hasTextContaining(texts, "controle"));
+    }
+
+    // ============================ v2.2 ============================
+
+
+    /** v2.2: acha um TextView pelo texto exato e clica no ancestral clicável (linhas do menu). */
+    private static boolean clickText(View root, String text) {
+        java.util.List<TextView> all = new java.util.ArrayList<>();
+        collectTvs(root, all);
+        for (TextView tv : all) {
+            if (!tv.getText().toString().equals(text)) continue;
+            View v = tv;
+            for (int i = 0; i < 5 && v != null; i++) {
+                if (v.isClickable()) { v.performClick(); return true; }
+                v = (v.getParent() instanceof View) ? (View) v.getParent() : null;
+            }
+        }
+        return false;
+    }
+    private static void collectTvs(View v, java.util.List<TextView> out) {
+        if (v instanceof TextView) out.add((TextView) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectTvs(g.getChildAt(i), out);
+        }
+    }
+    @Test public void overlayNewWindowMenuAndLimit() {
+        Settings st = Settings.get(app);
+        st.clearWindowSessions();
+        OverlayService svc = newOverlay(null);
+        if (svc == null) return;
+        try {
+            assertEquals(1, svc.windowCount());
+            BrowserWindow w1 = svc.browserWindow();
+            assertNotNull(w1);
+            // menu ⋮ → "Nova janela"
+            w1.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+            assertTrue("menu aberto", w1.isMenuOpen());
+            assertTrue("item Nova janela no menu", clickText(w1, "Nova janela"));
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertEquals("deveria haver 2 janelas", 2, svc.windowCount());
+            assertNotSame(w1, svc.browserWindow());
+            assertNotNull("segunda janela na hierarquia", svc.browserWindow().getParent());
+            // mais duas até o limite de 4
+            svc.openNewWindow(null);
+            svc.openNewWindow(null);
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertEquals(OverlayService.MAX_WINDOWS, svc.windowCount());
+            svc.openNewWindow(null);
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertEquals("não passa do limite", OverlayService.MAX_WINDOWS, svc.windowCount());
+        } finally {
+            stopOverlay(svc);
+        }
+    }
+
+    @Test public void overlayCloseOneWindowKeepsOthers() {
+        Settings st = Settings.get(app);
+        st.clearWindowSessions();
+        OverlayService svc = newOverlay(null);
+        if (svc == null) return;
+        try {
+            svc.openNewWindow(null);
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertEquals(2, svc.windowCount());
+            BrowserWindow first = svc.windowAt(0);
+            BrowserWindow second = svc.windowAt(1);
+            assertNotNull(first);
+            assertNotNull(second);
+            // pedir para fechar a janela ativa (segunda) mostra a confirmação
+            svc.requestCloseWithConfirm();
+            assertTrue(svc.isConfirmShowing());
+            ConfirmDialog dlg = svc.currentDialog();
+            assertNotNull(dlg);
+            dlg.confirmButton().performClick();
+            ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
+            assertEquals("fechar uma não fecha a outra", 1, svc.windowCount());
+            assertSame("a primeira janela continua", first, svc.windowAt(0));
+            assertNull("a segunda foi removida", second.getParent());
+            assertTrue(OverlayService.browserOpen);
+            assertFalse(OverlayService.browserMinimized);
+        } finally {
+            stopOverlay(svc);
+        }
+    }
+
+    @Test public void overlayMinimizeOneWindowKeepsOtherVisible() {
+        Settings st = Settings.get(app);
+        st.clearWindowSessions();
+        OverlayService svc = newOverlay(null);
+        if (svc == null) return;
+        try {
+            svc.openNewWindow(null);
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertEquals(2, svc.windowCount());
+            // START minimiza a janela ativa (segunda)
+            svc.onGamepadKey(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.ACTION_DOWN, 500L, "janela");
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertTrue(svc.windowMinimized(1));
+            assertFalse(svc.windowMinimized(0));
+            assertTrue("ainda há janela visível", OverlayService.browserOpen);
+            assertTrue("há janela minimizada", OverlayService.browserMinimized);
+            assertNotNull("barrinha da janela minimizada", svc.miniBarAt(1));
+            // START de novo restaura a janela ativa
+            svc.onGamepadKey(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.ACTION_DOWN, 2000L, "janela");
+            ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
+            assertFalse(svc.windowMinimized(1));
+        } finally {
+            stopOverlay(svc);
+        }
+    }
+
+    @Test public void overlayRotationKeepsWindowUsable() {
+        OverlayService svc = newOverlay(null);
+        if (svc == null) return;
+        try {
+            BrowserWindow w = svc.browserWindow();
+            assertNotNull(w);
+            assertNotNull(w.getParent());
+            WindowManager.LayoutParams lp0 = svc.browserParams();
+            assertTrue(lp0.width > 0 && lp0.height > 0);
+            // gira para paisagem
+            RuntimeEnvironment.setQualifiers("+land");
+            svc.onConfigurationChanged(new android.content.res.Configuration());
+            ShadowLooper.idleMainLooper(900, TimeUnit.MILLISECONDS);
+            WindowManager.LayoutParams lp = svc.browserParams();
+            assertNotNull(lp);
+            assertTrue("janela continua com tamanho", lp.width > 0 && lp.height > 0);
+            assertTrue("x dentro da tela", lp.x >= 0);
+            assertTrue("y dentro da tela", lp.y >= 0);
+            assertSame("a mesma janela (página não recriada)", w, svc.browserWindow());
+            assertNotNull(w.getParent());
+            assertEquals(View.VISIBLE, w.getVisibility());
+            assertTrue(OverlayService.browserOpen);
+            // volta para retrato
+            RuntimeEnvironment.setQualifiers("+port");
+            svc.onConfigurationChanged(new android.content.res.Configuration());
+            ShadowLooper.idleMainLooper(900, TimeUnit.MILLISECONDS);
+            WindowManager.LayoutParams lp2 = svc.browserParams();
+            assertTrue(lp2.width > 0 && lp2.height > 0 && lp2.x >= 0 && lp2.y >= 0);
+            assertSame(w, svc.browserWindow());
+        } finally {
+            stopOverlay(svc);
+        }
+    }
+
+    @Test public void browserSuggestionsFromHistoryAndRemote() {
+        Settings st = Settings.get(app);
+        st.clearSearchHistory();
+        st.addSearchHistory("mm2 valores");
+        final List<String> events = new ArrayList<>();
+        BrowserWindow w = newBrowser(events);
+        if (w == null) return;
+        w.focusAddress();
+        w.showSuggestions("mm2");
+        assertTrue("lista de sugestões deveria abrir", w.isSuggestOpen());
+        assertTrue(w.suggestionItems().contains("mm2 valores"));
+        w.applyRemoteSuggestions("mm2", java.util.Arrays.asList("mm2 trade", "mm2 valores", "mm2 wiki"));
+        assertTrue(w.suggestionItems().contains("mm2 trade"));
+        assertTrue(w.suggestionItems().contains("mm2 wiki"));
+        assertEquals("sem repetir", 3, w.suggestionItems().size());
+        // escolher uma sugestão pesquisa no Google
+        w.chooseSuggestion("mm2 trade");
+        assertFalse("a lista fecha depois de escolher", w.isSuggestOpen());
+        assertTrue("barra mostra a busca: " + w.addressText(), w.addressText().contains("mm2"));
+        assertNotNull(w.activeUrl());
+        assertTrue("vira busca no Google", w.activeUrl().contains("google.com/search"));
+        // endereço não abre sugestões de pesquisa
+        w.showSuggestions("darkvalues-mm2.pages.dev");
+        assertFalse(w.isSuggestOpen());
+        // limpar histórico
+        w.showSuggestions("mm2");
+        assertTrue(w.isSuggestOpen());
+        st.clearSearchHistory();
+        w.showSuggestions("mm2");
+        assertTrue(w.suggestionItems().isEmpty());
+    }
+
+    @Test public void browserTransfersPanelShowsDownloads() {
+        Settings st = Settings.get(app);
+        st.clearDownloads();
+        List<com.thedarkone.minichrome.Downloads.Entry> list = new ArrayList<>();
+        com.thedarkone.minichrome.Downloads.Entry e = new com.thedarkone.minichrome.Downloads.Entry(5L, "foto.png", "https://exemplo.com/foto.png", "image/png", 1700000000000L);
+        e.total = 2048; e.done = 2048; e.status = com.thedarkone.minichrome.Downloads.STATUS_DONE;
+        list.add(e);
+        st.saveDownloads(list);
+        final List<String> events = new ArrayList<>();
+        BrowserWindow w = newBrowser(events);
+        if (w == null) return;
+        w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+        assertTrue("menu aberto", w.isMenuOpen());
+        assertTrue("item Transferências no menu", clickText(w, "Transferências"));
+        assertTrue(w.isTransfersOpen());
+        List<String> texts = new ArrayList<>();
+        collectTexts(w, texts);
+        assertTrue("mostra o nome do arquivo: " + texts, hasTextContaining(texts, "foto.png"));
+        assertTrue("mostra concluído e tamanho: " + texts, hasTextContaining(texts, "Concluído") && hasTextContaining(texts, "2,0 KB"));
+        assertTrue("botão Abrir", clickText(w, "Abrir"));
+        assertTrue("botão Remover", clickText(w, "Remover"));
+        assertTrue("lista vazia depois de remover", st.downloads().isEmpty());
+        ShadowLooper.idleMainLooper(900, TimeUnit.MILLISECONDS);
+        List<String> texts2 = new ArrayList<>();
+        collectTexts(w, texts2);
+        assertTrue("painel vazio: " + texts2, hasTextContaining(texts2, "Nenhuma transferência."));
+        w.setTransfersOpen(false);
+        assertFalse(w.isTransfersOpen());
+    }
+
+    @Test public void passwordsSaveFillAndRemove() {
+        com.thedarkone.minichrome.PasswordStore ps = com.thedarkone.minichrome.PasswordStore.get(app);
+        ps.clear();
+        ps.save("https://exemplo.com/login", "ana@exemplo.com", "segredo123");
+        com.thedarkone.minichrome.PasswordStore.Entry saved = ps.find("exemplo.com");
+        assertNotNull("senha salva encontrada pelo host", saved);
+        assertEquals("ana@exemplo.com", saved.user);
+        assertEquals("segredo123", saved.pass);
+        assertEquals("criptografada (não guarda texto puro no arquivo)", false, app.getSharedPreferences("mc_passwords", Context.MODE_PRIVATE).getAll().toString().contains("segredo123"));
+        final List<String> events = new ArrayList<>();
+        BrowserWindow w = newBrowser(events);
+        if (w == null) return;
+        w.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_X));
+        assertTrue("menu aberto", w.isMenuOpen());
+        assertTrue("item Senhas salvas", clickText(w, "Senhas salvas"));
+        assertTrue(w.isPasswordsOpen());
+        List<String> texts = new ArrayList<>();
+        collectTexts(w, texts);
+        assertTrue(hasTextContaining(texts, "exemplo.com"));
+        assertTrue(hasTextContaining(texts, "ana@exemplo.com"));
+        assertFalse("a senha não aparece escrita: " + texts, hasTextContaining(texts, "segredo123"));
+        assertTrue(clickText(w, "Remover"));
+        assertNull("senha removida", ps.find("exemplo.com"));
+        ps.clear();
+    }
+
+    @Test public void fileStoreSanitizesAndCopies() throws Exception {
+        assertEquals("foto.png", com.thedarkone.minichrome.FileStore.sanitizeName("../../foto.png"));
+        assertEquals("image/png", com.thedarkone.minichrome.FileStore.mimeForName("FOTO.PNG"));
+        assertTrue(com.thedarkone.minichrome.FileStore.sanitizeName("a b:c*d?.jpg").indexOf(':') < 0);
+        java.io.File dir = new java.io.File(app.getCacheDir(), "uploads_test_" + System.nanoTime());
+        assertTrue(dir.mkdirs());
+        String n1 = com.thedarkone.minichrome.FileStore.uniqueName(dir, "doc.pdf");
+        assertEquals("doc.pdf", n1);
+        assertTrue(new java.io.File(dir, n1).createNewFile());
+        assertEquals("doc_1.pdf", com.thedarkone.minichrome.FileStore.uniqueName(dir, "doc.pdf"));
     }
 }

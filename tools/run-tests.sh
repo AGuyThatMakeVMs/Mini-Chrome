@@ -15,6 +15,8 @@ echo "== 1) testes JVM =="
 javac --release 11 -cp "$AJ" -d "$OUT/jvm" \
   src/com/thedarkone/minichrome/AddressBar.java src/com/thedarkone/minichrome/BrowserGeometry.java \
   src/com/thedarkone/minichrome/L.java src/com/thedarkone/minichrome/FileChooserSpec.java src/com/thedarkone/minichrome/SelectionScripts.java \
+  src/com/thedarkone/minichrome/MiniJson.java src/com/thedarkone/minichrome/Suggestions.java src/com/thedarkone/minichrome/Downloads.java \
+  src/com/thedarkone/minichrome/LoginScripts.java \
   test/BrowserLogicTest.java
 java -cp "$OUT/jvm:$AJ" BrowserLogicTest
 

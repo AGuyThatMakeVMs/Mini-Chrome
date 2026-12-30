@@ -41,6 +41,23 @@ public final class SelectionScripts {
                 + "}catch(e){return '';}})()";
     }
 
+    /** Seleciona o parágrafo/bloco de texto sob o ponto (x, y) em pixels CSS; em campos de texto seleciona o campo todo. */
+    public static String selectParagraphAt(float x, float y) {
+        return "(function(){try{"
+                + "var x=Math.round(" + num(x) + "),y=Math.round(" + num(y) + ");"
+                + "var sel=window.getSelection();"
+                + "var ae=document.activeElement;"
+                + "if(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|file|hidden|range|color|image)$/i.test(ae.type||'text')))){"
+                + "try{ae.focus();ae.select();var t=(ae.value||'');if(t){return t;}}catch(e){}}"
+                + "var el=document.elementFromPoint(x,y);"
+                + "var block=el&&el.closest?el.closest('p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,pre,article,section,div,span,a,label,button'):el;"
+                + "if(!block)block=el;if(!block)return '';"
+                + "var r=document.createRange();r.selectNodeContents(block);"
+                + "if(sel){sel.removeAllRanges();sel.addRange(r);}"
+                + "window.__mcAnchorNode=null;"
+                + "return sel?sel.toString():'';"
+                + "}catch(e){return '';}})()";
+    }
     /** Estende a seleção atual (âncora definida em selectWordAt) até o ponto (x, y). Retorna o texto selecionado. */
     public static String extendSelectionTo(float x, float y) {
         return "(function(){try{"

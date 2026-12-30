@@ -130,7 +130,58 @@ public final class L {
         // ---------- barrinha minimizada ----------
         p("1 aba", "1 tab", "1 pestaña");
         p(" abas", " tabs", " pestañas");
-        p("Mini Chrome 2.1 · app não oficial, sem ligação com o Google/Chrome.", "Mini Chrome 2.1 · unofficial app, not affiliated with Google/Chrome.", "Mini Chrome 2.1 · app no oficial, sin relación con Google/Chrome.");
+
+        // ---------- v2.2: sugestões de pesquisa ----------
+        p("Sugestões", "Suggestions", "Sugerencias");
+        p("Pesquisas recentes", "Recent searches", "Búsquedas recientes");
+        p("Limpar histórico", "Clear history", "Borrar historial");
+        p("Histórico de pesquisa limpo", "Search history cleared", "Historial de búsqueda borrado");
+
+        // ---------- v2.2: seleção de texto ----------
+        p("Selecionar texto", "Select text", "Seleccionar texto");
+        p("Toque no texto que quer copiar.", "Tap the text you want to copy.", "Toca el texto que quieres copiar.");
+        p("Nenhum texto encontrado aqui.", "No text found here.", "No se encontró texto aquí.");
+
+        // ---------- v2.2: transferências ----------
+        p("Transferências", "Downloads", "Descargas");
+        p("Nenhuma transferência.", "No downloads.", "Ninguna descarga.");
+        p("Abrir", "Open", "Abrir");
+        p("Remover", "Remove", "Quitar");
+        p("Abrir pasta", "Open folder", "Abrir carpeta");
+        p("Limpar lista", "Clear list", "Limpiar lista");
+        p("Baixando…", "Downloading…", "Descargando…");
+        p("Concluído", "Done", "Completado");
+        p("Falhou", "Failed", "Falló");
+        p("Transferência removida", "Download removed", "Descarga quitada");
+        p("Não foi possível abrir o arquivo.", "Couldn't open the file.", "No se pudo abrir el archivo.");
+        p("Não foi possível abrir a pasta de downloads.", "Couldn't open the downloads folder.", "No se pudo abrir la carpeta de descargas.");
+        p("O download foi cancelado.", "The download was cancelled.", "La descarga fue cancelada.");
+
+        // ---------- v2.2: senhas e login ----------
+        p("Senhas salvas", "Saved passwords", "Contraseñas guardadas");
+        p("Nenhuma senha salva.", "No saved passwords.", "Ninguna contraseña guardada.");
+        p("Preencher", "Fill", "Rellenar");
+        p("Preencher senha de ", "Fill password for ", "Rellenar contraseña de ");
+        p("Salvar senha?", "Save password?", "¿Guardar contraseña?");
+        p("Salvar", "Save", "Guardar");
+        p("Agora não", "Not now", "Ahora no");
+        p("Senha salva.", "Password saved.", "Contraseña guardada.");
+        p("Senha removida.", "Password removed.", "Contraseña eliminada.");
+        p("Salvar senha desta página", "Save password for this page", "Guardar contraseña de esta página");
+        p("Nenhum formulário de senha encontrado.", "No password form found.", "No se encontró formulario de contraseña.");
+        p("Abrindo login do Google no navegador do sistema…", "Opening Google sign-in in the system browser…", "Abriendo el inicio de sesión de Google en el navegador del sistema…");
+        p("Usuário", "Username", "Usuario");
+        p("Senha", "Password", "Contraseña");
+        p("Usar senha salva", "Use saved password", "Usar contraseña guardada");
+        p("Remover senha de ", "Remove password for ", "Quitar contraseña de ");
+
+        // ---------- v2.2: várias janelas ----------
+        p("Nova janela", "New window", "Nueva ventana");
+        p("Limite de 4 janelas abertas. Feche uma para abrir outra.", "Limit of 4 open windows. Close one to open another.", "Límite de 4 ventanas abiertas. Cierra una para abrir otra.");
+        p("Janela ", "Window ", "Ventana ");
+
+        // ---------- versão ----------
+        p("Mini Chrome 2.2 · app não oficial, sem ligação com o Google/Chrome.", "Mini Chrome 2.2 · unofficial app, not affiliated with Google/Chrome.", "Mini Chrome 2.2 · app no oficial, sin relación con Google/Chrome.");
     }
 
     /** Normaliza o código do idioma salvo ("pt-BR", "en_US", "es"...) para pt, en ou es. */

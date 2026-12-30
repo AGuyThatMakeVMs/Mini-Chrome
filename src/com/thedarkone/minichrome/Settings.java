@@ -189,18 +189,79 @@ public final class Settings {
         sp.edit().putInt("mini_x", x).putInt("mini_y", y).apply();
     }
 
+    /** Posição da barrinha de cada janela (v2.2, várias janelas). Índice 0 usa as chaves antigas. */
+    public int miniX(int index) { return index <= 0 ? miniX() : sp.getInt("mini_x_" + index, -1); }
+    public int miniY(int index) { return index <= 0 ? miniY() : sp.getInt("mini_y_" + index, -1); }
+    public void setMiniPos(int index, int x, int y) {
+        if (index <= 0) { setMiniPos(x, y); return; }
+        sp.edit().putInt("mini_x_" + index, x).putInt("mini_y_" + index, y).apply();
+    }
+
     /** Abas abertas, para reabrir o navegador do jeito que estava. */
     public void saveBrowserSession(List<String> urls, int activeIndex) {
+        saveWindowSession(0, urls, activeIndex);
+    }
+    public void clearBrowserSession() {
+        clearWindowSessions();
+    }
+
+    /** v2.2: sessão de cada janela (índice 0 = janela principal, chave antiga "br_session"). */
+    private static String sessionKey(int index) { return index <= 0 ? "br_session" : "br_session_" + index; }
+    public void saveWindowSession(int index, List<String> urls, int activeIndex) {
+        int i = Math.max(0, index);
         StringBuilder sb = new StringBuilder();
         sb.append(Math.max(0, activeIndex));
         for (String u : urls) {
             if (u == null) u = "";
             sb.append('\n').append(u.replace('\n', ' '));
         }
-        sp.edit().putString("br_session", sb.toString()).apply();
+        int count = Math.max(windowCount(), i + 1);
+        sp.edit().putString(sessionKey(i), sb.toString()).putInt("br_window_count", count).apply();
     }
-    public void clearBrowserSession() {
-        sp.edit().remove("br_session").apply();
+    public String[] loadWindowSession(int index) {
+        String s = sp.getString(sessionKey(Math.max(0, index)), "");
+        if (s == null || s.isEmpty()) return null;
+        String[] parts = s.split("\n", -1);
+        if (parts.length < 2) return null;
+        return parts;
+    }
+    /** Quantas janelas existiam na última sessão (0 = nenhuma). */
+    public int windowCount() { return sp.getInt("br_window_count", 0); }
+    public void clearWindowSessions() {
+        SharedPreferences.Editor ed = sp.edit();
+        ed.remove("br_session").remove("br_window_count");
+        for (int i = 1; i < 8; i++) ed.remove("br_session_" + i);
+        ed.apply();
+    }
+
+    // ---- v2.2: histórico de pesquisa (sugestões da barra de endereço) ----
+
+    public List<String> searchHistory() {
+        return MiniJson.parseStringArray(sp.getString("search_history", ""));
+    }
+    public void addSearchHistory(String query) {
+        if (query == null || query.trim().isEmpty()) return;
+        List<String> list = Suggestions.pushHistory(searchHistory(), query);
+        sp.edit().putString("search_history", MiniJson.encodeArray(list)).apply();
+    }
+    public void removeSearchHistory(String query) {
+        List<String> list = Suggestions.removeHistory(searchHistory(), query);
+        sp.edit().putString("search_history", MiniJson.encodeArray(list)).apply();
+    }
+    public void clearSearchHistory() {
+        sp.edit().remove("search_history").apply();
+    }
+
+    // ---- v2.2: transferências (downloads) ----
+
+    public List<Downloads.Entry> downloads() {
+        return Downloads.fromJson(sp.getString("downloads", ""));
+    }
+    public void saveDownloads(List<Downloads.Entry> list) {
+        sp.edit().putString("downloads", Downloads.toJson(list)).apply();
+    }
+    public void clearDownloads() {
+        sp.edit().remove("downloads").apply();
     }
 
     // ---- Diagnóstico oculto do controle ----
@@ -214,11 +275,7 @@ public final class Settings {
 
     /** Retorna [índiceAtivo, url1, url2, ...] ou null se não houver sessão salva. */
     public String[] loadBrowserSession() {
-        String s = sp.getString("br_session", "");
-        if (s == null || s.isEmpty()) return null;
-        String[] parts = s.split("\n", -1);
-        if (parts.length < 2) return null;
-        return parts;
+        return loadWindowSession(0);
     }
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

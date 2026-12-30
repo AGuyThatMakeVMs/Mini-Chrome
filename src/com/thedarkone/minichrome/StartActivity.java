@@ -248,6 +248,11 @@ public class StartActivity extends Activity {
         TextView st = centered(ui.tv(status, 12f, (open || min) ? ui.good : ui.dim, true));
         st.setPadding(0, ui.dp(14), 0, 0);
         root.addView(st, ui.lpMatchWrap());
+        TextView newWin = ui.link("\uFF0B " + L.m("Nova janela", "New window", "Nueva ventana"), new View.OnClickListener() {
+            @Override public void onClick(View v) { onNewWindow(); }
+        });
+        newWin.setPadding(0, ui.dp(12), 0, 0);
+        root.addView(newWin, centerLp(0));
 
         root.addView(ui.space(22));
 
@@ -261,7 +266,7 @@ public class StartActivity extends Activity {
 
         if (menuOpen) root.addView(buildMenu(), centerLp(8));
 
-        TextView ver = centered(ui.tv("Mini Chrome 2.1", 10.5f, ui.dim, false));
+        TextView ver = centered(ui.tv("Mini Chrome 2.2", 10.5f, ui.dim, false));
         ver.setPadding(0, ui.dp(20), 0, 0);
         // gatilho oculto: 7 toques rápidos na versão ligam/desligam o diagnóstico do controle
         ver.setOnClickListener(new View.OnClickListener() {
@@ -600,7 +605,10 @@ public class StartActivity extends Activity {
     }
 
     /** Abre a janela do Mini Chrome (com a URL, se houver) e vai para a home do Android. */
-    private void onIniciarWithUrl(String url) {
+    private void onIniciarWithUrl(String url) { openWindow(url, false); }
+    /** Abre mais uma janela flutuante, sem fechar as que já estão abertas. */
+    private void onNewWindow() { openWindow(null, true); }
+    private void openWindow(String url, boolean newWindow) {
         if (!canDrawOverlays()) {
             toast(L.m("Permita \"Sobrepor a outros apps\" para iniciar.", "To start, allow \"Display over other apps\".", "Para iniciar, permite \"Superponer sobre otras apps\"."));
             openOverlaySettings();
@@ -611,6 +619,7 @@ public class StartActivity extends Activity {
         }
         Intent i = new Intent(this, OverlayService.class).setAction(OverlayService.ACTION_OPEN_BROWSER);
         if (url != null && !url.trim().isEmpty()) i.putExtra(OverlayService.EXTRA_URL, url.trim());
+        if (newWindow) i.putExtra(OverlayService.EXTRA_NEW_WINDOW, true);
         try {
             startForegroundService(i);
         } catch (Exception e) {

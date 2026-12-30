@@ -90,7 +90,18 @@ public class FileChooserActivity extends Activity {
             }
             if (list.isEmpty() && data != null && data.getData() != null) list.add(data.getData());
             if (list.isEmpty() && captureUri != null) list.add(captureUri);
-            if (!list.isEmpty()) result = list.toArray(new Uri[0]);
+            if (!list.isEmpty()) {
+                // v2.2: copia o conteúdo para cacheDir/uploads e devolve o Uri do nosso provider
+                // (o content:// temporário do seletor chegava vazio ao WebView da janela flutuante).
+                List<Uri> safe = new ArrayList<>();
+                for (Uri u : list) {
+                    if (u == null) continue;
+                    Uri copied = null;
+                    try { copied = FileStore.copyToUploads(this, u); } catch (Throwable ignored) {}
+                    safe.add(copied != null ? copied : u);
+                }
+                if (!safe.isEmpty()) result = safe.toArray(new Uri[0]);
+            }
         }
         if (captureUri != null) {
             if (result != null && listContains(result, captureUri)) finalizeCapture(captureUri);
@@ -111,7 +122,7 @@ public class FileChooserActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
-        if (isFinishing() && !delivered) {
+        if (isFinishing() && !delivered && !isChangingConfigurations()) {
             if (captureUri != null) deleteQuietly(captureUri);
             FileChooserBridge.cancel(requestId);
         }

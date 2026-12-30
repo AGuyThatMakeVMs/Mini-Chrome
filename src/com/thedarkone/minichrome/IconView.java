@@ -32,6 +32,12 @@ public class IconView extends View {
     public static final int STAR = 19;
     public static final int STAR_FILLED = 20;
     public static final int TABS = 21;
+    // v2.2: transferências, histórico, senhas, remover e nova janela
+    public static final int DOWNLOAD = 22;
+    public static final int CLOCK = 23;
+    public static final int KEY = 24;
+    public static final int TRASH = 25;
+    public static final int WINDOW = 26;
 
     private int kind;
     private int color;
@@ -211,6 +217,41 @@ public class IconView extends View {
             }
             case TABS:
                 cv.drawRoundRect(new RectF(4.2f, 4.2f, 19.8f, 19.8f), 3.4f, 3.4f, stroke);
+                break;
+            case DOWNLOAD:
+                p.moveTo(12, 4.2f); p.lineTo(12, 14.6f);
+                p.moveTo(7.4f, 10.2f); p.lineTo(12, 14.8f); p.lineTo(16.6f, 10.2f);
+                cv.drawPath(p, stroke);
+                p.reset(); p.moveTo(5, 19.4f); p.lineTo(19, 19.4f);
+                cv.drawPath(p, stroke);
+                break;
+            case CLOCK:
+                cv.drawCircle(12, 12, 8.4f, stroke);
+                p.moveTo(12, 7.2f); p.lineTo(12, 12.2f); p.lineTo(15.6f, 14.2f);
+                cv.drawPath(p, stroke);
+                break;
+            case KEY:
+                cv.drawCircle(8.2f, 12f, 3.9f, stroke);
+                p.moveTo(12.1f, 12f); p.lineTo(20.4f, 12f);
+                p.moveTo(17f, 12f); p.lineTo(17f, 15.2f);
+                p.moveTo(20.4f, 12f); p.lineTo(20.4f, 14.6f);
+                cv.drawPath(p, stroke);
+                break;
+            case TRASH:
+                p.moveTo(5.2f, 7.2f); p.lineTo(18.8f, 7.2f);
+                p.moveTo(9.4f, 7.2f); p.lineTo(9.4f, 4.8f); p.lineTo(14.6f, 4.8f); p.lineTo(14.6f, 7.2f);
+                p.moveTo(6.8f, 7.2f); p.lineTo(7.6f, 19.6f); p.lineTo(16.4f, 19.6f); p.lineTo(17.2f, 7.2f);
+                cv.drawPath(p, stroke);
+                p.reset(); p.moveTo(10.4f, 10.4f); p.lineTo(10.4f, 16.4f);
+                p.moveTo(13.6f, 10.4f); p.lineTo(13.6f, 16.4f);
+                cv.drawPath(p, stroke);
+                break;
+            case WINDOW:
+                cv.drawRoundRect(new RectF(3.8f, 5f, 20.2f, 19f), 2.4f, 2.4f, stroke);
+                p.moveTo(3.8f, 9.2f); p.lineTo(20.2f, 9.2f);
+                cv.drawPath(p, stroke);
+                cv.drawCircle(6.4f, 7.1f, 0.8f, fill);
+                cv.drawCircle(9f, 7.1f, 0.8f, fill);
                 break;
             default:
                 break;

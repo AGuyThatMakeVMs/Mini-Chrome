@@ -36,6 +36,27 @@ public final class BrowserGeometry {
         if (placed) clamp();
     }
 
+    /**
+     * v2.2 (rotação): reajusta a janela para uma nova tela mantendo a posição relativa e a
+     * proporção do tamanho, e garante que ela caiba inteira na área útil (nunca fica fora da tela
+     * quando o aparelho gira para paisagem, ex.: ao entrar num jogo do Roblox).
+     */
+    public void refit(int newScreenW, int newScreenH, int newInsetTop, int newInsetBottom) {
+        int nw = Math.max(1, newScreenW), nh = Math.max(1, newScreenH);
+        if (placed && !maximized) {
+            float rx = x / (float) Math.max(1, screenW);
+            float ry = y / (float) Math.max(1, screenH);
+            float rw = w / (float) Math.max(1, screenW);
+            float rh = h / (float) Math.max(1, screenH);
+            x = Math.round(nw * rx);
+            y = Math.round(nh * ry);
+            w = Math.round(nw * rw);
+            h = Math.round(nh * rh);
+        }
+        setScreen(nw, nh, newInsetTop, newInsetBottom);
+        if (placed) clamp();
+    }
+
     public void setMinSize(int minW, int minH) {
         this.minW = Math.max(1, minW);
         this.minH = Math.max(1, minH);
