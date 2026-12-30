@@ -1,0 +1,40 @@
+# Build outputs (APKs are published on GitHub Releases, not in the repository)
+build/
+dist/
+out/
+*.apk
+*.aab
+*.ap_
+*.idsig
+*.dex
+*.class
+*.o
+
+# Signing keys and secrets
+debug.keystore
+*.keystore
+*.jks
+*.p12
+keystore.properties
+local.properties
+*.pem
+.env
+
+# Gradle / IDE
+.gradle/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.cxx/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Logs and temporary files
+*.log
+*.tmp
