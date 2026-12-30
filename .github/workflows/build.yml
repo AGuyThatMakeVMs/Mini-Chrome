@@ -46,20 +46,28 @@ jobs:
           echo "platforms:"; ls "$SDK/platforms" || true
           echo "build-tools:"; ls "$SDK/build-tools" || true
 
+      - name: Read version from build.sh
+        run: |
+          VERSION_NAME="$(sed -n 's/^VERSION_NAME=//p' build.sh | head -1 | tr -d '\r\"')"
+          test -n "$VERSION_NAME"
+          echo "APK_NAME=MiniChrome-v${VERSION_NAME}-debug.apk" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=MiniChrome-v${VERSION_NAME}-debug-apk" >> "$GITHUB_ENV"
+          echo "Version: ${VERSION_NAME}"
+
       - name: Build APK with build.sh
         run: |
           chmod +x build.sh
-          OUT="$RUNNER_TEMP/MiniChrome-v2.1-debug.apk" ./build.sh
+          OUT="$RUNNER_TEMP/$APK_NAME" ./build.sh
 
       - name: Show APK details
         run: |
-          ls -lh "$RUNNER_TEMP/MiniChrome-v2.1-debug.apk"
-          sha256sum "$RUNNER_TEMP/MiniChrome-v2.1-debug.apk"
+          ls -lh "$RUNNER_TEMP/$APK_NAME"
+          sha256sum "$RUNNER_TEMP/$APK_NAME"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MiniChrome-v2.1-debug-apk
-          path: ${{ runner.temp }}/MiniChrome-v2.1-debug.apk
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/${{ env.APK_NAME }}
           if-no-files-found: error
           retention-days: 30
