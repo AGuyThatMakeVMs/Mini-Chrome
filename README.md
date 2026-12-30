@@ -11,10 +11,10 @@ Open any website in a draggable, resizable, Chrome-style window that floats over
 [![Build](https://github.com/AGuyThatMakeVMs/Mini-Chrome/actions/workflows/build.yml/badge.svg)](https://github.com/AGuyThatMakeVMs/Mini-Chrome/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#install)
-[![APK size](https://img.shields.io/badge/APK-165%20KB-blue?style=flat-square)](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest)
+[![APK size](https://img.shields.io/badge/APK-141%20KB-blue?style=flat-square)](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest)
 [![Languages](https://img.shields.io/badge/languages-EN%20%7C%20PT--BR%20%7C%20ES-orange?style=flat-square)](#languages)
 
-<a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-v2.2-4285F4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
+<a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-v2.3-4285F4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
 
 [Website](https://aguythatmakevms.github.io/Mini-Chrome/) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases) · [Guia em português](docs/LEIA-ME.md)
 
@@ -26,7 +26,7 @@ Open any website in a draggable, resizable, Chrome-style window that floats over
 
 Mini Chrome is a small, self-contained Android browser that does not live in a full-screen app. Tap **Start** on its start screen and a Chrome-style window appears **on top of the Android home screen and of whatever app you are using**. You can move it by the title bar, resize it from any edge or corner, minimize it to a thin floating bar, maximize it, or close it with a confirmation.
 
-It is written in plain Java against the Android SDK (no Gradle, no third-party libraries), the whole APK is about **165 KB** (168,928 bytes), and it speaks **English, Portuguese (Brazil) and Spanish**. Since 2.2 you can keep up to **four floating windows** open at the same time, each with its own tabs and mini bar.
+It is written in plain Java against the Android SDK (no Gradle, no third-party libraries), the whole APK is about **141 KB** (144,179 bytes), and it speaks **English, Portuguese (Brazil) and Spanish**. Since 2.2 you can keep up to **four floating windows** open at the same time, each with its own tabs and mini bar.
 
 <p align="center">
   <img src="docs/assets/illustration.svg" alt="Illustration of the Mini Chrome floating window over a phone home screen" width="820">
@@ -75,7 +75,7 @@ It is written in plain Java against the Android SDK (no Gradle, no third-party l
 
 - A **gamepad works as a mouse**: the left stick moves an on-screen cursor, **A** clicks, other buttons handle back, forward, tabs, home, address bar and closing.
 - **START** opens or minimizes the window. With the optional **accessibility service** enabled, START also works while the window is minimized or closed, and every button reaches the app even when the window is not focused.
-- **Hidden diagnostics:** tap the "Mini Chrome 2.2" footer on the start screen 7 times to see the raw controller events the app is receiving, the number of open windows (`janelas: N`) and which source sent the last event (`controle[source]`).
+- **Hidden diagnostics:** tap the "Mini Chrome 2.3" footer on the start screen 7 times to see the raw controller events the app is receiving, the number of open windows (`janelas: N`) and which source sent the last event (`controle[source]`).
 
 ### Sites, files and text
 
@@ -90,9 +90,9 @@ It is written in plain Java against the Android SDK (no Gradle, no third-party l
 
 ### Small and private
 
-- **~165 KB APK**, no ads, no analytics, no third-party SDKs, no accounts.
+- **~141 KB APK** (R8-minified since 2.3), no ads, no analytics, no third-party SDKs, no accounts.
 - Only the permissions it actually uses: overlay, foreground service, notifications, internet, network state, microphone, camera and legacy storage (Android 9 and older, for downloads).
-- **Offline build:** the whole app compiles from this repository with `aapt2`, `javac`, `d8`, `zipalign` and `apksigner`.
+- **Offline build:** the whole app compiles from this repository with `aapt2`, `javac`, `R8`, `aapt2 optimize`, `zipalign` and `apksigner`.
 
 ### Languages
 
@@ -104,17 +104,18 @@ It is written in plain Java against the Android SDK (no Gradle, no third-party l
 
 ## Install
 
-1. Download the latest APK from the [**Releases**](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest) page (`MiniChrome-v2.2-debug.apk`).
+1. Download the latest APK from the [**Releases**](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest) page (`MiniChrome-v2.3-debug.apk`).
 2. Open the file on your phone and allow **"Install unknown apps"** for the app you downloaded it with (Files, Chrome, etc.).
 3. Tap **Install**. The APK is **debug-signed**, so Android may ask for an extra confirmation.
 4. Open **Mini Chrome**, pick your language, allow **"Display over other apps"**, then tap **Start**.
 
-> Updating from an older Mini Chrome (1.0, 1.1, 2.0, 2.1) should work because all releases use the same debug key. If Android refuses, uninstall the old version first.
+> Updating from an older Mini Chrome (1.0, 1.1, 2.0, 2.1, 2.2) should work because all releases use the same debug key. If Android refuses, uninstall the old version first.
 
 ## Version history
 
 | Version | Date | APK size | Highlights | Download |
 | --- | --- | --- | --- | --- |
+| **2.3** | 2026-12-30 | 141 KB | Optimisation: event-driven rotation check and transfers, pause on screen off, 3-thread background pool, in-memory caches, WebView cleanup, background large uploads with progress, partial transfers update, R8 minify + aapt2 resource optimisation | [APK](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/download/v2.3/MiniChrome-v2.3-debug.apk) |
 | **2.2** | 2026-12-30 | 165 KB | Up to 4 floating windows, rotation fix, uploads fix, search suggestions, Transfers, encrypted password manager, system-browser Google sign-in | [APK](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/download/v2.2/MiniChrome-v2.2-debug.apk) |
 | **2.1** | 2026-12-30 | 137 KB | File uploads, camera/mic for sites, text selection & copy, revised controller, hidden diagnostics | [APK](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/download/v2.1/MiniChrome-v2.1-debug.apk) |
 | **2.0** | 2026-12-30 | 117 KB | Rewrite: floating browser only — start screen, tabs, favorites, address bar icons, animations, mini bar, controller support | [APK](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/download/v2.0/MiniChrome-v2.0-debug.apk) |
@@ -132,6 +133,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full, itemized history. The 1.x series 
 - **Android SDK** with:
   - platform **android-35** (`platforms/android-35/android.jar`);
   - **build-tools 35.0.0** (`aapt2`, `d8`, `zipalign`, `apksigner`);
+  - **cmdline-tools** with `r8.jar` (used for minification; if it is missing, `build.sh` falls back to `d8` without minifying and prints a warning);
   - `zip` and `unzip`.
 - Set `ANDROID_SDK_ROOT` (or `ANDROID_HOME`) to your SDK. If you keep it at `/workspace/android-sdk` nothing needs to be set.
 
@@ -145,9 +147,9 @@ cd Mini-Chrome
 ./build.sh
 ```
 
-`build.sh` compiles the resources with `aapt2`, compiles the Java sources with `javac`, converts them to `classes.dex` with `d8`, aligns the APK with `zipalign`, creates a `debug.keystore` on the first run (it is git-ignored) and signs the result with `apksigner`.
+`build.sh` compiles the resources with `aapt2`, compiles the Java sources with `javac`, converts them to `classes.dex` with `R8` (minified, rules in `proguard-rules.pro`), shrinks resources with `aapt2 optimize`, aligns the APK with `zipalign`, creates a `debug.keystore` on the first run (it is git-ignored) and signs the result with `apksigner`.
 
-The APK is written next to the project folder as `../MiniChrome-v2.2-debug.apk`. Choose another destination with `OUT`:
+The APK is written next to the project folder as `../MiniChrome-v2.3-debug.apk`. Choose another destination with `OUT`:
 
 ```bash
 OUT=/tmp/MiniChrome.apk ./build.sh
@@ -174,7 +176,8 @@ Mini-Chrome/
 ├── AndroidManifest.xml          # permissions, StartActivity (launcher + http/https links), OverlayService,
 │                                # optional KeyAccessibilityService, transparent FileChooser/Permission activities,
 │                                # MiniFilesProvider (content://com.thedarkone.minichrome.files)
-├── build.sh                     # aapt2 + javac + d8 + zipalign + apksigner, no Gradle
+├── build.sh                     # aapt2 + javac + R8 + aapt2 optimize + zipalign + apksigner, no Gradle
+├── proguard-rules.pro           # R8 keep rules (manifest components, @JavascriptInterface, reflection)
 ├── src/com/thedarkone/minichrome/
 │   ├── StartActivity.java       # start screen, language picker, quick setup, links, menu, diagnostics trigger
 │   ├── OverlayService.java      # foreground service: up to 4 windows (tabs, geometry, mini bar, session), z-order/focus,
@@ -189,6 +192,7 @@ Mini-Chrome/
 │   ├── FileStore.java           # v2.2: safe/unique file names, MIME by extension, copy chosen uploads
 │   ├── MiniFilesProvider.java   # v2.2: ContentProvider that serves uploaded files to the WebView
 │   ├── MiniJson.java            # v2.2: minimal JSON helpers, no dependencies
+│   ├── Bg.java                  # v2.3: shared background pool (3 daemon threads) and UI-thread post helper
 │   ├── AddressBar.java          # smart input: URL vs Google search, schemes, normalization
 │   ├── BrowserGeometry.java     # window bounds, resize, clamping to the screen, refit on rotation
 │   ├── Settings.java            # language, home page, favorites, search history, downloads, per-window geometry/session, diagnostics
@@ -204,9 +208,10 @@ Mini-Chrome/
 ├── res/                         # strings (notification), colors, styles, accessibility config, launcher icons
 ├── assets/                      # empty since 2.0 (kept so aapt2 -A works)
 ├── test/                        # JVM unit tests (280 checks: address bar, geometry/refit, languages, file chooser rules,
-│                                # selection, MiniJson, Suggestions, Downloads, LoginScripts)
-├── test-robolectric/            # Robolectric UI smoke tests (40 tests, including multiple windows, rotation, suggestions, transfers, passwords)
-├── tools/                       # run-tests.sh, make_icon.py (draws the icon), extract-data.js (1.x data tool)
+│                                # selection, MiniJson, Suggestions, Downloads, LoginScripts) + Bench.java (JVM benchmarks)
+├── test-robolectric/            # Robolectric UI smoke tests (43 tests, including multiple windows, rotation, suggestions,
+│                                # transfers, passwords, screen-off pause, in-place transfers, background file copy) + BenchRobo.java
+├── tools/                       # run-tests.sh, bench.sh / bench-robo.sh (benchmarks), make_icon.py, extract-data.js
 ├── docs/                        # project site (index.html + assets) and Portuguese user guide (LEIA-ME.md);
 │                                # the gh-pages branch mirrors this folder for GitHub Pages
 ├── CHANGELOG.md                 # Keep a Changelog history
@@ -225,15 +230,16 @@ Mini-Chrome/
 - **Controller mapping varies by gamepad.** Sticks are treated as a mouse (no gesture scrolling, no on-screen keyboard from the controller); some pads send the D-pad as a HAT axis; button names differ between brands. START may not be delivered by some devices while the screen is locked or in apps that capture the button. The hidden diagnostics panel helps to see what is arriving.
 - **START while minimized or closed needs the optional accessibility service.** Without it, START only minimizes an open window and buttons only reach the app while the window is focused.
 - **Camera from the file picker** only works on Android 10+, only when the site requests capture and accepts images only, and only if a compatible camera app is installed.
-- **File uploads** work through the site's attachment button; drag-and-drop of files and pasting images are not supported. Since 2.2 the chosen file is copied into the app's cache, so very large files take a moment to copy and use space in the cache until Android clears it.
+- **File uploads** work through the site's attachment button; drag-and-drop of files and pasting images are not supported. Since 2.2 the chosen file is copied into the app's cache, so very large files take a moment to copy and use space in the cache until Android clears it. Since 2.3 files larger than 64 KB are copied in the background while the picker shows a throttled "Copying file… N%" notice; temporary uploads older than 24 h are pruned on start and the folder is capped at 200 MB.
 - **Camera and microphone for sites** depend on the Android permission and on the device's WebView. Location and protected capture requests stay denied.
 - **Text selection** uses Mini Chrome's own bar (the native Android action menu does not work well in a floating window). Pages without selectable text (canvas, images, buttons) may not respond to a long press or to **Select text**; "Select all" takes the body text.
 - **Password manager is local and simple.** Passwords are encrypted on the device and matched by host; there is no sync, no import/export and no master password. On devices without an Android Keystore it falls back to a locally stored random key. It fills classic login forms; sites with unusual or multi-step logins may not be detected.
 - **Search suggestions need the network.** Live Google suggestions are fetched over HTTPS with a short timeout; offline, only your saved searches appear. History is stored on the device and can be cleared from the suggestion list.
 - **Four windows share one process.** Each window keeps its own WebView tabs (up to 5 per window, 4 windows); opening many tabs across several windows costs memory and battery. The controller acts on the active window.
-- **Tabs are real WebViews.** Five tabs per window cost memory and CPU; background tabs are paused while the window is minimized and the limit is 5 tabs per window.
+- **Tabs are real WebViews.** Five tabs per window cost memory and CPU; background tabs are paused while the window is minimized and the limit is 5 tabs per window. Since 2.3 hidden tabs are paused when you switch tabs and closed tabs have their WebView destroyed.
+- **Rotation detection relies on events, with a slow fallback.** Since 2.3 the display listener and `onConfigurationChanged` do the work and a 5 s check only runs while at least one window exists and the screen is on. On devices that do not report rotation events reliably, a rotation can take up to 5 s to be picked up; with the screen off nothing is checked or paused until you turn it on.
 - **Debug-signed test builds.** All releases so far are debug APKs, not Play Store builds.
-- **No physical-device testing was recorded for the 2.2 build** in the development environment: it was validated with a real build, `apksigner`, `aapt2`, 280 JVM checks and 40 Robolectric tests. See the [Portuguese guide](docs/LEIA-ME.md) for exactly which paths are covered by tests and which still need a real phone (for example the system file picker, live Google suggestions, the Android Keystore and rotation on a real device).
+- **No physical-device testing was recorded for the 2.3 build** in the development environment: it was validated with a real build, `apksigner`, `aapt2`, `dexdump`, 280 JVM checks, 43 Robolectric tests and JVM/Robolectric benchmarks. Real CPU/battery use, frame rate, large-file copy time in the system picker, screen-off/rotation behaviour, WebView memory savings and the R8-minified APK on a phone still need a real device. See the [Portuguese guide](docs/LEIA-ME.md) for exactly which paths are covered by tests and which still need a real phone (for example the system file picker, live Google suggestions, the Android Keystore and rotation on a real device).
 
 ## Credits
 
@@ -243,7 +249,7 @@ Mini-Chrome/
 
 ## Português
 
-**Mini Chrome** é um navegador Android em **janela flutuante**: toque em **Iniciar** e uma janela no estilo Chrome abre por cima da tela inicial e dos outros apps, com barra de título (minimizar, maximizar, fechar), abas (até 5 por janela), barra de endereço com ícones do Chrome, favoritos, pesquisa por voz, Google Lens, animações, barrinha flutuante ao minimizar e três idiomas (Português do Brasil, English, Español). A versão 2.2 adiciona **até 4 janelas flutuantes ao mesmo tempo**, correção da rotação da tela, correção do envio de arquivos, **sugestões de pesquisa estilo Chrome**, painel de **Transferências**, **gerenciador de senhas criptografado** e login do Google abrindo no navegador do sistema. A versão 2.1 tinha adicionado envio de arquivos para sites, câmera/microfone para sites, seleção e cópia de texto e controle revisado.
+**Mini Chrome** é um navegador Android em **janela flutuante**: toque em **Iniciar** e uma janela no estilo Chrome abre por cima da tela inicial e dos outros apps, com barra de título (minimizar, maximizar, fechar), abas (até 5 por janela), barra de endereço com ícones do Chrome, favoritos, pesquisa por voz, Google Lens, animações, barrinha flutuante ao minimizar e três idiomas (Português do Brasil, English, Español). A versão 2.3 é uma passada de **otimização** (menos verificações em segundo plano, pausa com a tela apagada, pool único de threads, caches em memória, WebViews liberados, uploads grandes em segundo plano com progresso, painel de transferências atualizado só na linha alterada e APK 14,7% menor com R8). A versão 2.2 adicionou **até 4 janelas flutuantes ao mesmo tempo**, correção da rotação da tela, correção do envio de arquivos, **sugestões de pesquisa estilo Chrome**, painel de **Transferências**, **gerenciador de senhas criptografado** e login do Google abrindo no navegador do sistema. A versão 2.1 tinha adicionado envio de arquivos para sites, câmera/microfone para sites, seleção e cópia de texto e controle revisado.
 
 - Baixe o APK em [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest).
 - Guia completo em português: [docs/LEIA-ME.md](docs/LEIA-ME.md).
