@@ -147,7 +147,7 @@ If `build-tools/35.0.0` or `platforms/android-35` is missing, the script falls b
 
 ### Automated build (GitHub Actions)
 
-Every push and pull request runs [`.github/workflows/build.yml`](.github/workflows/build.yml), which installs the Android SDK pieces, runs `./build.sh` on a clean checkout and uploads the APK as a workflow artifact. The workflow does not publish releases; releases are attached manually.
+Every push and pull request runs [`.github/workflows/build.yml`](.github/workflows/build.yml), which uses the Android SDK that ships with GitHub's Ubuntu runners (adding `platforms;android-35` and `build-tools;35.0.0` if they are missing), runs `./build.sh` on a clean checkout and uploads the APK as a workflow artifact. The workflow does not publish releases; releases are attached manually.
 
 ### Project website (GitHub Pages)
 
