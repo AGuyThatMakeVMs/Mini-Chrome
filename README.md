@@ -149,6 +149,10 @@ If `build-tools/35.0.0` or `platforms/android-35` is missing, the script falls b
 
 Every push and pull request runs [`.github/workflows/build.yml`](.github/workflows/build.yml), which installs the Android SDK pieces, runs `./build.sh` on a clean checkout and uploads the APK as a workflow artifact. The workflow does not publish releases; releases are attached manually.
 
+### Project website (GitHub Pages)
+
+The site at [aguythatmakevms.github.io/Mini-Chrome](https://aguythatmakevms.github.io/Mini-Chrome/) is served from the **`gh-pages` branch**, which mirrors the `docs/` folder (the landing page `docs/index.html`, the banner, illustration and icon, and the Portuguese guide). After editing anything in `docs/`, copy the folder to `gh-pages` again so the site picks up the change.
+
 ### Tests
 
 The repository also contains plain-JVM tests (`test/BrowserLogicTest.java`) and Robolectric smoke tests (`test-robolectric/UiSmokeTest.java`), run by `tools/run-tests.sh`. That script expects a local Maven cache with Robolectric and a previous `./build.sh`; it is meant for development machines, not for CI.
@@ -181,7 +185,8 @@ Mini-Chrome/
 ├── test/                        # JVM unit tests (address bar, geometry, languages, file chooser rules, selection)
 ├── test-robolectric/            # Robolectric UI smoke tests
 ├── tools/                       # run-tests.sh, make_icon.py (draws the icon), extract-data.js (1.x data tool)
-├── docs/                        # GitHub Pages site (index.html), assets, Portuguese user guide (LEIA-ME.md)
+├── docs/                        # project site (index.html + assets) and Portuguese user guide (LEIA-ME.md);
+│                                # the gh-pages branch mirrors this folder for GitHub Pages
 ├── CHANGELOG.md                 # Keep a Changelog history
 ├── CONTRIBUTING.md · SECURITY.md · LICENSE (MIT)
 └── .github/workflows/build.yml  # CI: builds the debug APK on push / pull request
