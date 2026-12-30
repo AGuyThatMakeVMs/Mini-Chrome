@@ -266,7 +266,7 @@ public class StartActivity extends Activity {
 
         if (menuOpen) root.addView(buildMenu(), centerLp(8));
 
-        TextView ver = centered(ui.tv("Mini Chrome 2.2", 10.5f, ui.dim, false));
+        TextView ver = centered(ui.tv("Mini Chrome 2.3", 10.5f, ui.dim, false));
         ver.setPadding(0, ui.dp(20), 0, 0);
         // gatilho oculto: 7 toques rápidos na versão ligam/desligam o diagnóstico do controle
         ver.setOnClickListener(new View.OnClickListener() {

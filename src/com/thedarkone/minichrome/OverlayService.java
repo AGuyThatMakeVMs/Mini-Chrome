@@ -6,8 +6,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
@@ -86,13 +88,26 @@ public class OverlayService extends Service implements Settings.Listener {
     private int lastGpCode = -1;
     private long lastGpTime = 0;
 
+    /** v2.3: um interpolador só para todas as animações (sem alocar por abertura/fechamento). */
+    private static final DecelerateInterpolator DECEL = new DecelerateInterpolator();
     private DisplayManager displayManager;
     private DisplayManager.DisplayListener displayListener;
+    /** v2.3: a rotação é detectada por DisplayListener/onConfigurationChanged; isto é só um reforço raro. */
+    static final long ROTATE_FALLBACK_MS = 5000;
+    private boolean screenOn = true;
+    private boolean screenReceiverRegistered = false;
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            String a = intent != null ? intent.getAction() : null;
+            if (Intent.ACTION_SCREEN_OFF.equals(a)) onScreenChanged(false);
+            else if (Intent.ACTION_SCREEN_ON.equals(a)) onScreenChanged(true);
+        }
+    };
     private final Runnable rotateWatch = new Runnable() {
         @Override public void run() {
-            if (!running) return;
+            if (!running || !screenOn || wins.isEmpty()) return;
             checkDisplayChange();
-            handler.postDelayed(this, 800);
+            if (running && screenOn && !wins.isEmpty()) handler.postDelayed(this, ROTATE_FALLBACK_MS);
         }
     };
 
@@ -104,6 +119,8 @@ public class OverlayService extends Service implements Settings.Listener {
         MiniBar miniBar;
         WindowManager.LayoutParams miniLp;
         boolean minimized, hidden, closing, restoring;
+        /** pausado porque a tela apagou (retoma no ACTION_SCREEN_ON). */
+        boolean pausedByScreen;
         Runnable pendingDetach;
         Runnable systemUiTimeout;
         BrowserWindow.Callbacks cb;
@@ -234,6 +251,13 @@ public class OverlayService extends Service implements Settings.Listener {
         ui = new Ui(this, settings);
         try { DownloadsManager.init(this); } catch (Throwable ignored) {}
         startRotateWatch();
+        // v2.3: limpa uploads antigos (mais de 24 h ou acima de 200 MB) fora da thread principal
+        try {
+            final Context app = getApplicationContext();
+            Bg.io(new Runnable() {
+                @Override public void run() { FileStore.prune(app, 24L * 3600 * 1000, 200L * 1024 * 1024); }
+            });
+        } catch (Throwable ignored) {}
     }
 
     private void startRotateWatch() {
@@ -248,8 +272,64 @@ public class OverlayService extends Service implements Settings.Listener {
                 if (displayManager != null) displayManager.registerDisplayListener(displayListener, handler);
             }
         } catch (Throwable ignored) {}
+        registerScreenReceiver();
+        screenOn = isInteractive();
         handler.removeCallbacks(rotateWatch);
-        handler.postDelayed(rotateWatch, 800);
+        if (screenOn && !wins.isEmpty()) handler.postDelayed(rotateWatch, ROTATE_FALLBACK_MS);
+    }
+
+    private boolean isInteractive() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isInteractive();
+        } catch (Throwable t) { return true; }
+    }
+
+    private void registerScreenReceiver() {
+        if (screenReceiverRegistered) return;
+        try {
+            IntentFilter f = new IntentFilter();
+            f.addAction(Intent.ACTION_SCREEN_OFF);
+            f.addAction(Intent.ACTION_SCREEN_ON);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenReceiver, f);
+            screenReceiverRegistered = true;
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterScreenReceiver() {
+        if (!screenReceiverRegistered) return;
+        try { unregisterReceiver(screenReceiver); } catch (Throwable ignored) {}
+        screenReceiverRegistered = false;
+    }
+
+    /** (Re)agenda o reforço de rotação só quando há janela e a tela está ligada. */
+    private void scheduleRotateFallback() {
+        handler.removeCallbacks(rotateWatch);
+        if (running && screenOn && !wins.isEmpty()) handler.postDelayed(rotateWatch, ROTATE_FALLBACK_MS);
+    }
+
+    /** Tela apagou/ligou: pausa os WebViews e o reforço de rotação (economiza CPU/bateria). */
+    private void onScreenChanged(boolean on) {
+        if (screenOn == on) return;
+        screenOn = on;
+        if (!running) return;
+        if (!on) {
+            handler.removeCallbacks(rotateWatch);
+            for (Win win : wins) {
+                if (win.closing || win.minimized || win.w == null) continue;
+                win.pausedByScreen = true;
+                try { win.w.pause(); } catch (Throwable ignored) {}
+            }
+        } else {
+            for (Win win : wins) {
+                if (!win.pausedByScreen || win.closing || win.minimized || win.w == null) continue;
+                win.pausedByScreen = false;
+                try { win.w.resume(); } catch (Throwable ignored) {}
+            }
+            checkDisplayChange();
+            scheduleRotateFallback();
+        }
     }
 
     private void stopRotateWatch() {
@@ -259,11 +339,13 @@ public class OverlayService extends Service implements Settings.Listener {
         } catch (Throwable ignored) {}
         displayManager = null;
         displayListener = null;
+        unregisterScreenReceiver();
+        screenOn = true;
     }
 
     /** Compara o tamanho real da tela com o guardado; se mudou (rotação, multijanela), refaz o layout. */
     private void checkDisplayChange() {
-        if (!running || wm == null) return;
+        if (!running || wm == null || !screenOn) return;
         int[] wh = currentScreenSize();
         if (wh[0] <= 0 || wh[1] <= 0) return;
         if (wh[0] != screenW || wh[1] != screenH) {
@@ -453,11 +535,12 @@ public class OverlayService extends Service implements Settings.Listener {
         }
         wins.add(win);
         active = win;
+        scheduleRotateFallback();
         applyLayout(win);
         restoreOrStartTabs(win, url, session);
         try {
             win.w.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
-                    .setInterpolator(new DecelerateInterpolator()).start();
+                    .setInterpolator(DECEL).start();
         } catch (Throwable ignored) {}
         settleLater(win);
         try { win.w.requestFocus(); } catch (Throwable ignored) {}
@@ -637,7 +720,7 @@ public class OverlayService extends Service implements Settings.Listener {
         final BrowserWindow w = win.w;
         try {
             w.animate().alpha(0f).scaleX(0.82f).scaleY(0.82f)
-                    .setDuration(150).setInterpolator(new DecelerateInterpolator()).start();
+                    .setDuration(150).setInterpolator(DECEL).start();
         } catch (Throwable ignored) {}
         win.pendingDetach = new Runnable() {
             @Override public void run() {
@@ -646,6 +729,7 @@ public class OverlayService extends Service implements Settings.Listener {
                 try {
                     if (w.getParent() != null) wm.removeView(w);
                 } catch (Throwable ignored) {}
+                win.pausedByScreen = false;
                 try { w.setAlpha(1f); w.setScaleX(1f); w.setScaleY(1f); w.pause(); } catch (Throwable ignored) {}
             }
         };
@@ -672,10 +756,15 @@ public class OverlayService extends Service implements Settings.Listener {
         win.hidden = false;
         active = win;
         applyLayout(win);
-        try { win.w.resume(); } catch (Throwable ignored) {}
+        if (screenOn) {
+            win.pausedByScreen = false;
+            try { win.w.resume(); } catch (Throwable ignored) {}
+        } else {
+            win.pausedByScreen = true;
+        }
         try {
             win.w.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
-                    .setInterpolator(new DecelerateInterpolator()).start();
+                    .setInterpolator(DECEL).start();
         } catch (Throwable ignored) {}
         settleLater(win);
         try { win.w.requestFocus(); } catch (Throwable ignored) {}
@@ -750,7 +839,7 @@ public class OverlayService extends Service implements Settings.Listener {
         try {
             if (w != null && w.getParent() != null) {
                 w.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(140)
-                        .setInterpolator(new DecelerateInterpolator()).start();
+                        .setInterpolator(DECEL).start();
             }
         } catch (Throwable ignored) {}
         win.pendingDetach = new Runnable() {
@@ -822,7 +911,7 @@ public class OverlayService extends Service implements Settings.Listener {
                 bar.setScaleY(0.85f);
                 wm.addView(bar, win.miniLp);
                 bar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160)
-                        .setInterpolator(new DecelerateInterpolator()).start();
+                        .setInterpolator(DECEL).start();
             } catch (Throwable ignored) {}
         } else {
             positionMiniBar(win);
@@ -1113,6 +1202,7 @@ public class OverlayService extends Service implements Settings.Listener {
         if (!running) return;
         updateScreenSize();
         relayoutAll();
+        scheduleRotateFallback();
     }
 
     // ---------------- encerramento ----------------
@@ -1178,4 +1268,7 @@ public class OverlayService extends Service implements Settings.Listener {
     public boolean isConfirmShowing() { return confirmDialog != null; }
     public ConfirmDialog currentDialog() { return confirmDialog; }
     public TextView diagPanelView() { return diagView; }
+    /** Para testes: o reforço de rotação só deve ficar agendado com janela aberta e tela ligada. */
+    public boolean isRotateFallbackScheduled() { return handler.hasCallbacks(rotateWatch); }
+    public boolean isScreenOn() { return screenOn; }
 }

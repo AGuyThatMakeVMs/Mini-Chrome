@@ -181,7 +181,7 @@ public final class L {
         p("Janela ", "Window ", "Ventana ");
 
         // ---------- versão ----------
-        p("Mini Chrome 2.2 · app não oficial, sem ligação com o Google/Chrome.", "Mini Chrome 2.2 · unofficial app, not affiliated with Google/Chrome.", "Mini Chrome 2.2 · app no oficial, sin relación con Google/Chrome.");
+        p("Mini Chrome 2.3 · app não oficial, sem ligação com o Google/Chrome.", "Mini Chrome 2.3 · unofficial app, not affiliated with Google/Chrome.", "Mini Chrome 2.3 · app no oficial, sin relación con Google/Chrome.");
     }
 
     /** Normaliza o código do idioma salvo ("pt-BR", "en_US", "es"...) para pt, en ou es. */

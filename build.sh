@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build direto do Mini Chrome (sem Gradle): aapt2 + javac + d8 + zipalign + apksigner.
-# Uso: ./build.sh            -> gera ../MiniChrome-v2.1-debug.apk (ao lado da pasta do projeto)
+# Build direto do Mini Chrome (sem Gradle): aapt2 + javac + R8 + aapt2 optimize + zipalign + apksigner.
+# Uso: ./build.sh            -> gera ../MiniChrome-v2.3-debug.apk (ao lado da pasta do projeto)
 #      OUT=/caminho/app.apk ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION_CODE=5
-VERSION_NAME=2.2
+VERSION_CODE=6
+VERSION_NAME=2.3
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/workspace/android-sdk}}"
 if [ ! -d "$SDK" ]; then
   echo "Android SDK nao encontrado em '$SDK'. Defina ANDROID_SDK_ROOT (ou instale em /workspace/android-sdk)." >&2
@@ -43,8 +43,20 @@ run_aapt2 link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml -A asse
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"
 find src build/gen -name '*.java' > build/sources.txt
 javac --release 11 -classpath "$AJ" -d build/classes @build/sources.txt
-"$BT/d8" --lib "$AJ" --min-api 26 --output build/dex $(find build/classes -name '*.class')
-cp build/base.apk build/unaligned.apk
+# v2.3: R8 (minify + shrinking + obfuscacao) quando disponivel; senao d8
+R8JAR="${R8_JAR:-$SDK/cmdline-tools/latest/lib/r8.jar}"
+mkdir -p build/dex
+if [ -f "$R8JAR" ]; then
+  java -cp "$R8JAR" com.android.tools.r8.R8 --release --min-api 26 --lib "$AJ" \
+    --pg-conf proguard-rules.pro --output build/dex $(find build/classes -name '*.class')
+else
+  echo "R8 nao encontrado em $R8JAR; usando d8 (sem minify)." >&2
+  "$BT/d8" --lib "$AJ" --min-api 26 --output build/dex $(find build/classes -name '*.class')
+fi
+# v2.3: encurta caminhos/nomes de recursos e usa tabela esparsa
+run_aapt2 optimize --shorten-resource-paths --collapse-resource-names --enable-sparse-encoding \
+  -o build/opt.apk build/base.apk
+cp build/opt.apk build/unaligned.apk
 (cd build/dex && zip -q -u ../unaligned.apk classes.dex)
 run_zipalign -f 4 build/unaligned.apk build/aligned.apk
 if [ ! -f debug.keystore ]; then

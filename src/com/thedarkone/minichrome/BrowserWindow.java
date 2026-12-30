@@ -201,6 +201,14 @@ public class BrowserWindow extends FrameLayout {
     private LinearLayout transfersList;
     private boolean transfersOpen = false;
     private Runnable transfersPoll;
+    /** v2.3: atualização parcial das linhas (só o texto que mudou é reescrito). */
+    static final long TRANSFERS_POLL_MS = 1000;
+    private final List<TransferRow> transferRows = new ArrayList<>();
+    private String renderedTransfersSig = null;
+    private boolean updatingTransfers = false;
+    private static final class TransferRow {
+        long id; String name; int status; TextView detail; String detailText;
+    }
     private LinearLayout passwordsPanel;
     private LinearLayout passwordsList;
     private boolean passwordsOpen = false;
@@ -210,7 +218,9 @@ public class BrowserWindow extends FrameLayout {
     private String autofillSite = "", autofillUser = "", autofillPass = "";
     private final Runnable downloadsChanged = new Runnable() {
         @Override public void run() {
-            if (transfersOpen) rebuildTransfersPanel();
+            if (!transfersOpen) return;
+            updateTransfersPanel();
+            updateTransfersPoll();
         }
     };
 
@@ -248,6 +258,7 @@ public class BrowserWindow extends FrameLayout {
         setFocusable(true);
         setFocusableInTouchMode(true);
         build();
+        try { DownloadsManager.addListener(downloadsChanged); } catch (Throwable ignored) {}
     }
 
     private int dp(float v) { return Math.round(v * density); }
@@ -1024,18 +1035,18 @@ public class BrowserWindow extends FrameLayout {
         pendingSuggestFetch = new Runnable() {
             @Override public void run() {
                 pendingSuggestFetch = null;
-                new Thread(new Runnable() {
+                Bg.io(new Runnable() {
                     @Override public void run() {
                         final List<String> remote = fetchRemoteSuggestions(query, lang);
                         if (remote == null || remote.isEmpty()) return;
-                        handler.post(new Runnable() {
+                        Bg.post(new Runnable() {
                             @Override public void run() {
                                 if (seq != suggestSeq || !suggestOpen) return;
                                 applyRemoteSuggestions(query, remote);
                             }
                         });
                     }
-                }).start();
+                });
             }
         };
         handler.postDelayed(pendingSuggestFetch, 160);
@@ -1222,34 +1233,96 @@ public class BrowserWindow extends FrameLayout {
             setPasswordsOpen(false);
             try { DownloadsManager.refresh(getContext()); } catch (Throwable ignored) {}
             rebuildTransfersPanel();
-            startTransfersPoll();
+            updateTransfersPoll();
         } else {
             stopTransfersPoll();
         }
         transfersPanel.setVisibility(open ? VISIBLE : GONE);
     }
 
-    private void startTransfersPoll() {
+    /** Só existe polling enquanto o painel está aberto E há download em andamento (1 s). */
+    private void updateTransfersPoll() {
         stopTransfersPoll();
+        if (!transfersOpen || !hasRunningTransfers()) return;
         transfersPoll = new Runnable() {
             @Override public void run() {
+                transfersPoll = null;
                 if (!transfersOpen) return;
                 try { DownloadsManager.refresh(getContext()); } catch (Throwable ignored) {}
-                if (transfersOpen) {
-                    rebuildTransfersPanel();
-                    handler.postDelayed(this, 700);
-                }
+                if (!transfersOpen) return;
+                updateTransfersPanel();
+                updateTransfersPoll();
             }
         };
-        handler.postDelayed(transfersPoll, 700);
+        handler.postDelayed(transfersPoll, TRANSFERS_POLL_MS);
     }
 
     private void stopTransfersPoll() {
         if (transfersPoll != null) { handler.removeCallbacks(transfersPoll); transfersPoll = null; }
     }
 
+    private boolean hasRunningTransfers() {
+        try {
+            for (Downloads.Entry e : Settings.get(getContext()).downloads()) {
+                if (e != null && e.status == Downloads.STATUS_RUNNING) return true;
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    /** Para testes: o polling de transferências está ativo? */
+    public boolean isTransfersPolling() { return transfersPoll != null; }
+    /** Para testes: quantidade de linhas (holders) montadas no painel de transferências. */
+    public int transferRowCount() { return transferRows.size(); }
+
+    private static String transfersSignature(List<Downloads.Entry> list) {
+        StringBuilder sb = new StringBuilder();
+        if (list != null) {
+            for (Downloads.Entry e : list) {
+                if (e == null) continue;
+                sb.append(e.id).append('|').append(e.status).append('|').append(e.isDone()).append('|').append(e.name).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * v2.3: atualiza o painel sem recriar as views. Se só o progresso mudou, reescreve apenas o
+     * TextView de detalhe da linha alterada; se entrou/saiu item ou mudou o status, refaz a lista.
+     */
+    public void updateTransfersPanel() {
+        if (transfersPanel == null || transfersList == null || updatingTransfers) return;
+        List<Downloads.Entry> list = Settings.get(getContext()).downloads();
+        if (!transfersSignature(list).equals(renderedTransfersSig)) {
+            rebuildTransfersPanel();
+            return;
+        }
+        updatingTransfers = true;
+        try {
+            int n = Math.min(list.size(), transferRows.size());
+            for (int i = 0; i < n; i++) {
+                Downloads.Entry e = list.get(i);
+                if (e == null) continue;
+                TransferRow r = transferRows.get(i);
+                String d = transferDetail(e);
+                if (r.detail != null && !d.equals(r.detailText)) {
+                    r.detailText = d;
+                    r.detail.setText(d);
+                }
+            }
+        } finally {
+            updatingTransfers = false;
+        }
+    }
+
     public void rebuildTransfersPanel() {
-        if (transfersPanel == null || transfersList == null) return;
+        if (transfersPanel == null || transfersList == null || updatingTransfers) return;
+        updatingTransfers = true;
+        try { buildTransfersPanelRows(); } finally { updatingTransfers = false; }
+    }
+
+    private void buildTransfersPanelRows() {
+        transferRows.clear();
         transfersList.removeAllViews();
         LinearLayout header = new LinearLayout(getContext());
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -1276,6 +1349,7 @@ public class BrowserWindow extends FrameLayout {
         header.addView(close);
         transfersList.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         List<Downloads.Entry> list = Settings.get(getContext()).downloads();
+        renderedTransfersSig = transfersSignature(list);
         if (list.isEmpty()) {
             TextView empty = new TextView(getContext());
             empty.setText(L.s("Nenhuma transferência."));
@@ -1301,11 +1375,19 @@ public class BrowserWindow extends FrameLayout {
             name.setEllipsize(TextUtils.TruncateAt.END);
             texts.addView(name);
             TextView detail = new TextView(getContext());
-            detail.setText(transferDetail(e));
+            String detailText = transferDetail(e);
+            detail.setText(detailText);
             detail.setTextColor(C_DIM);
             detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
             detail.setSingleLine(true);
             texts.addView(detail);
+            TransferRow holder = new TransferRow();
+            holder.id = e.id;
+            holder.name = e.name;
+            holder.status = e.status;
+            holder.detail = detail;
+            holder.detailText = detailText;
+            transferRows.add(holder);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             tlp.leftMargin = dp(9);
             row.addView(texts, tlp);
@@ -1493,10 +1575,17 @@ public class BrowserWindow extends FrameLayout {
         String fallback = (activeTab() != null && activeTab().url != null) ? AddressBar.host(activeTab().url) : "";
         String s = LoginScripts.siteKey(site != null && !site.isEmpty() ? site : fallback);
         if (s.isEmpty()) return;
-        PasswordStore ps = PasswordStore.get(getContext());
-        PasswordStore.Entry saved = ps.find(s);
-        if (saved != null && saved.pass != null && saved.pass.equals(pass)) return;
-        showAutofillBar(2, s, user == null ? "" : user, pass);
+        final PasswordStore ps = PasswordStore.get(getContext());
+        final String siteKey = s, u = user == null ? "" : user, p = pass;
+        Bg.io(new Runnable() {
+            @Override public void run() {
+                PasswordStore.Entry saved = ps.find(siteKey);
+                if (saved != null && saved.pass != null && saved.pass.equals(p)) return;
+                Bg.post(new Runnable() {
+                    @Override public void run() { showAutofillBar(2, siteKey, u, p); }
+                });
+            }
+        });
     }
 
     /** Menu "Salvar senha desta página": lê usuário/senha digitados no formulário atual. */
@@ -1530,9 +1619,22 @@ public class BrowserWindow extends FrameLayout {
                     if (p == null || p.length < 4) return;
                     if (!"1".equals(p[1])) return;
                     if ("1".equals(p[3])) return; // senha já preenchida: não interrompe
-                    PasswordStore.Entry saved = PasswordStore.get(getContext()).find(p[0]);
-                    if (saved == null) return;
-                    showAutofillBar(1, LoginScripts.siteKey(p[0]), saved.user, saved.pass);
+                    final String site = p[0];
+                    final WebView wv = view;
+                    Bg.io(new Runnable() {
+                        @Override public void run() {
+                            final PasswordStore.Entry saved = PasswordStore.get(getContext()).find(site);
+                            if (saved == null) return;
+                            Bg.post(new Runnable() {
+                                @Override public void run() {
+                                    if (!wv.isAttachedToWindow()) return;
+                                    BrowserTab at = activeTab();
+                                    if (at == null || at.web != wv) return;
+                                    showAutofillBar(1, LoginScripts.siteKey(site), saved.user, saved.pass);
+                                }
+                            });
+                        }
+                    });
                 }
             });
         } catch (Throwable ignored) {}
@@ -1636,6 +1738,7 @@ public class BrowserWindow extends FrameLayout {
                 t.web.stopLoading();
                 t.web.setWebViewClient(null);
                 t.web.setWebChromeClient(null);
+                try { t.web.removeJavascriptInterface("MC"); } catch (Throwable ignored) {}
                 t.web.destroy();
             } catch (Throwable ignored) {}
         }
@@ -1655,13 +1758,18 @@ public class BrowserWindow extends FrameLayout {
         hideSelectionBar();
         selectionWeb = null;
         BrowserTab old = activeTab();
-        if (old != null && old.web != null) content.removeView(old.web);
+        if (old != null && old.web != null) {
+            content.removeView(old.web);
+            // v2.3: aba escondida não precisa renderizar/rodar animações
+            try { old.web.onPause(); } catch (Throwable ignored) {}
+        }
         active = idx;
         BrowserTab t = tabs.get(active);
         WebView web = ensureWeb(t);
         if (web != null) {
             content.addView(web, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             web.setVisibility(VISIBLE);
+            if (resumed) { try { web.onResume(); } catch (Throwable ignored) {} }
             web.requestFocus();
         }
         setMenuOpen(false);
@@ -1898,11 +2006,13 @@ public class BrowserWindow extends FrameLayout {
                     temp.setWebViewClient(new WebViewClient() {
                         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                             if (request != null && request.getUrl() != null) openPopup(request.getUrl().toString());
+                            disposePopup(v);
                             return true;
                         }
                         @Override @SuppressWarnings("deprecation")
                         public boolean shouldOverrideUrlLoading(WebView v, String url) {
                             openPopup(url);
+                            disposePopup(v);
                             return true;
                         }
                     });
@@ -1924,6 +2034,22 @@ public class BrowserWindow extends FrameLayout {
         });
 
         return w;
+    }
+
+    /** v2.3: o WebView temporário usado só para capturar o link do popup é destruído logo depois. */
+    private void disposePopup(final WebView p) {
+        if (p == null) return;
+        handler.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    popupWebViews.remove(p);
+                    p.stopLoading();
+                    p.setWebViewClient(null);
+                    p.setWebChromeClient(null);
+                    p.destroy();
+                } catch (Throwable ignored) {}
+            }
+        });
     }
 
     private void openPopup(String url) {
@@ -1950,7 +2076,7 @@ public class BrowserWindow extends FrameLayout {
             Downloads.Entry e = DownloadsManager.enqueue(getContext(), url, userAgent, contentDisposition, mimetype);
             if (e == null) throw new IllegalStateException("fila cheia");
             cb.onToast(L.s("Download iniciado: ") + (e.name != null ? e.name : name));
-            if (transfersOpen) rebuildTransfersPanel();
+            if (transfersOpen) { updateTransfersPanel(); updateTransfersPoll(); }
         } catch (Throwable t) {
             cb.onToast(L.s("Não foi possível baixar este arquivo."));
         }
@@ -2515,12 +2641,18 @@ public class BrowserWindow extends FrameLayout {
                     t.web.stopLoading();
                     t.web.setWebViewClient(null);
                     t.web.setWebChromeClient(null);
+                    try { t.web.removeJavascriptInterface("MC"); } catch (Throwable ignored) {}
                     t.web.destroy();
                 } catch (Throwable ignored) {}
             }
         }
         for (WebView p : popupWebViews) {
-            try { p.destroy(); } catch (Throwable ignored) {}
+            try {
+                p.stopLoading();
+                p.setWebViewClient(null);
+                p.setWebChromeClient(null);
+                p.destroy();
+            } catch (Throwable ignored) {}
         }
         popupWebViews.clear();
         tabs.clear();

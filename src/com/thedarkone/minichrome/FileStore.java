@@ -208,12 +208,146 @@ public final class FileStore {
 
     /** Apaga os arquivos mais antigos de uploads (mantém os últimos maxAgeMs). */
     public static void prune(Context ctx, long maxAgeMs) {
+        prune(ctx, maxAgeMs, Long.MAX_VALUE);
+    }
+
+    /**
+     * v2.3: além da idade, limita o total da pasta (apaga os mais velhos até caber em maxTotalBytes).
+     * Roda em segundo plano (Bg.io) ao abrir o serviço; nunca na thread principal.
+     */
+    public static void prune(Context ctx, long maxAgeMs, long maxTotalBytes) {
         try {
             File dir = uploadsDir(ctx);
             File[] files = dir.listFiles();
-            if (files == null) return;
+            if (files == null || files.length == 0) return;
             long now = System.currentTimeMillis();
-            for (File f : files) if (now - f.lastModified() > maxAgeMs) f.delete();
+            long total = 0;
+            java.util.List<File> keep = new java.util.ArrayList<>();
+            for (File f : files) {
+                if (!f.isFile()) continue;
+                if (now - f.lastModified() > maxAgeMs) { f.delete(); continue; }
+                total += f.length();
+                keep.add(f);
+            }
+            if (total > maxTotalBytes) {
+                java.util.Collections.sort(keep, new java.util.Comparator<File>() {
+                    @Override public int compare(File a, File b) { return Long.compare(a.lastModified(), b.lastModified()); }
+                });
+                for (File f : keep) {
+                    if (total <= maxTotalBytes) break;
+                    long len = f.length();
+                    if (f.delete()) total -= len;
+                }
+            }
         } catch (Throwable ignored) {}
+    }
+
+    // ------------------------------------------------------------------ v2.3: cópia assíncrona com progresso
+
+    /** Progresso da cópia (chamado em thread de fundo). total pode ser -1 se desconhecido. */
+    public interface Progress { void onProgress(long done, long total); }
+    /** Conclusão da cópia (chamado na thread principal). uri == null se falhou. */
+    public interface Done { void onDone(Uri uri); }
+
+    /** Resultado imediato de copyToUploadsMaybeAsync(). */
+    public static final class CopyTask {
+        /** Uri do provider já pronto (arquivo pequeno copiado na hora). */
+        public Uri uri;
+        /** true se a cópia continua em segundo plano e Done será chamado depois. */
+        public boolean pending;
+        /** Tamanho total estimado (-1 se desconhecido). */
+        public long total = -1;
+    }
+
+    /** Lê até 64 KB na thread chamadora; arquivos maiores continuam em Bg.io com progresso. */
+    public static final long SYNC_PROBE_BYTES = 64L * 1024;
+
+    public static CopyTask copyToUploadsMaybeAsync(final Context ctx, final Uri src, final Progress progress, final Done done) {
+        final CopyTask res = new CopyTask();
+        if (ctx == null || src == null) return res;
+        final Context app = ctx.getApplicationContext();
+        String name = displayName(app, src);
+        String mime = null;
+        try { mime = app.getContentResolver().getType(src); } catch (Throwable ignored) {}
+        if (mime == null || mime.isEmpty() || mime.equals("application/octet-stream")) mime = mimeForName(name);
+        if (name == null || name.trim().isEmpty()) name = "arquivo_" + System.currentTimeMillis() + extForMime(mime);
+        if (!name.contains(".") && extForMime(mime).length() > 0) name = name + extForMime(mime);
+        final File dir = uploadsDir(app);
+        final String unique = uniqueName(dir, name);
+        final File out = new File(dir, unique);
+        try {
+            try {
+                android.content.res.AssetFileDescriptor afd = app.getContentResolver().openAssetFileDescriptor(src, "r");
+                if (afd != null) { res.total = afd.getLength(); afd.close(); }
+            } catch (Throwable ignored) {}
+            InputStream in = app.getContentResolver().openInputStream(src);
+            if (in == null) return res;
+            FileOutputStream os = new FileOutputStream(out);
+            byte[] buf = new byte[64 * 1024];
+            long total = 0;
+            boolean finished = false;
+            try {
+                while (total < SYNC_PROBE_BYTES) {
+                    int n = in.read(buf);
+                    if (n <= 0) { finished = true; break; }
+                    total += n;
+                    os.write(buf, 0, n);
+                }
+                os.flush();
+            } catch (Throwable t) {
+                try { os.close(); } catch (Throwable ignored) {}
+                try { in.close(); } catch (Throwable ignored) {}
+                out.delete();
+                return res;
+            }
+            if (finished) {
+                try { os.close(); } catch (Throwable ignored) {}
+                try { in.close(); } catch (Throwable ignored) {}
+                res.uri = MiniFilesProvider.uriFor(unique);
+                return res;
+            }
+            // arquivo grande: continua fora da thread principal
+            res.pending = true;
+            final InputStream fin = in;
+            final OutputStream fos = os;
+            final long startTotal = total;
+            final long knownTotal = res.total;
+            Bg.io(new Runnable() {
+                @Override public void run() {
+                    Uri result = null;
+                    long tot = startTotal;
+                    try {
+                        byte[] b = new byte[64 * 1024];
+                        int n;
+                        long lastReport = tot;
+                        while ((n = fin.read(b)) > 0) {
+                            tot += n;
+                            if (tot > MAX_BYTES) throw new IllegalStateException("arquivo grande demais");
+                            fos.write(b, 0, n);
+                            if (progress != null && tot - lastReport >= 64 * 1024) {
+                                lastReport = tot;
+                                try { progress.onProgress(tot, knownTotal); } catch (Throwable ignored) {}
+                            }
+                        }
+                        fos.flush();
+                        result = MiniFilesProvider.uriFor(unique);
+                    } catch (Throwable t) {
+                        result = null;
+                    } finally {
+                        try { fos.close(); } catch (Throwable ignored) {}
+                        try { fin.close(); } catch (Throwable ignored) {}
+                    }
+                    if (result == null) out.delete();
+                    final Uri fr = result;
+                    Bg.post(new Runnable() {
+                        @Override public void run() { if (done != null) done.onDone(fr); }
+                    });
+                }
+            });
+            return res;
+        } catch (Throwable t) {
+            out.delete();
+            return res;
+        }
     }
 }

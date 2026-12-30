@@ -236,32 +236,59 @@ public final class Settings {
 
     // ---- v2.2: histórico de pesquisa (sugestões da barra de endereço) ----
 
+    // v2.3: cache em memória do JSON já interpretado (evita reparsear a cada tecla/atualização)
+    private String histRaw;
+    private List<String> histCache;
+    private String dlRaw;
+    private List<Downloads.Entry> dlCache;
+
     public List<String> searchHistory() {
-        return MiniJson.parseStringArray(sp.getString("search_history", ""));
+        String raw = sp.getString("search_history", "");
+        if (histCache != null && raw.equals(histRaw)) return new ArrayList<>(histCache);
+        List<String> parsed = MiniJson.parseStringArray(raw);
+        histRaw = raw;
+        histCache = parsed;
+        return new ArrayList<>(parsed);
+    }
+    private void saveSearchHistory(List<String> list) {
+        String json = MiniJson.encodeArray(list);
+        sp.edit().putString("search_history", json).apply();
+        histRaw = json;
+        histCache = new ArrayList<>(list);
     }
     public void addSearchHistory(String query) {
         if (query == null || query.trim().isEmpty()) return;
-        List<String> list = Suggestions.pushHistory(searchHistory(), query);
-        sp.edit().putString("search_history", MiniJson.encodeArray(list)).apply();
+        saveSearchHistory(Suggestions.pushHistory(searchHistory(), query));
     }
     public void removeSearchHistory(String query) {
-        List<String> list = Suggestions.removeHistory(searchHistory(), query);
-        sp.edit().putString("search_history", MiniJson.encodeArray(list)).apply();
+        saveSearchHistory(Suggestions.removeHistory(searchHistory(), query));
     }
     public void clearSearchHistory() {
         sp.edit().remove("search_history").apply();
+        histRaw = "";
+        histCache = new ArrayList<>();
     }
 
     // ---- v2.2: transferências (downloads) ----
 
     public List<Downloads.Entry> downloads() {
-        return Downloads.fromJson(sp.getString("downloads", ""));
+        String raw = sp.getString("downloads", "");
+        if (dlCache != null && raw.equals(dlRaw)) return new ArrayList<>(dlCache);
+        List<Downloads.Entry> parsed = Downloads.fromJson(raw);
+        dlRaw = raw;
+        dlCache = parsed;
+        return new ArrayList<>(parsed);
     }
     public void saveDownloads(List<Downloads.Entry> list) {
-        sp.edit().putString("downloads", Downloads.toJson(list)).apply();
+        String json = Downloads.toJson(list);
+        sp.edit().putString("downloads", json).apply();
+        dlRaw = json;
+        dlCache = list == null ? new ArrayList<>() : new ArrayList<>(list);
     }
     public void clearDownloads() {
         sp.edit().remove("downloads").apply();
+        dlRaw = "";
+        dlCache = new ArrayList<>();
     }
 
     // ---- Diagnóstico oculto do controle ----

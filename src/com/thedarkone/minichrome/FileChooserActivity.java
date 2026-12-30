@@ -8,7 +8,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -31,6 +33,11 @@ public class FileChooserActivity extends Activity {
     private boolean multiple;
     private boolean delivered;
     private Uri captureUri;
+    // v2.3: cópia de arquivos grandes em segundo plano (com progresso)
+    private Uri[] copyResults;
+    private int pendingCopies = 0;
+    private boolean capturePicked = false;
+    private long lastProgressToast = 0;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -73,9 +80,8 @@ public class FileChooserActivity extends Activity {
     @Override public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_PICK) return;
-        Uri[] result = null;
+        List<Uri> list = new ArrayList<>();
         if (resultCode == RESULT_OK) {
-            List<Uri> list = new ArrayList<>();
             ClipData clip = data != null ? data.getClipData() : null;
             if (clip != null && clip.getItemCount() > 0) {
                 if (multiple) {
@@ -90,21 +96,83 @@ public class FileChooserActivity extends Activity {
             }
             if (list.isEmpty() && data != null && data.getData() != null) list.add(data.getData());
             if (list.isEmpty() && captureUri != null) list.add(captureUri);
-            if (!list.isEmpty()) {
-                // v2.2: copia o conteúdo para cacheDir/uploads e devolve o Uri do nosso provider
-                // (o content:// temporário do seletor chegava vazio ao WebView da janela flutuante).
-                List<Uri> safe = new ArrayList<>();
-                for (Uri u : list) {
-                    if (u == null) continue;
-                    Uri copied = null;
-                    try { copied = FileStore.copyToUploads(this, u); } catch (Throwable ignored) {}
-                    safe.add(copied != null ? copied : u);
-                }
-                if (!safe.isEmpty()) result = safe.toArray(new Uri[0]);
+        }
+        if (list.isEmpty()) {
+            if (captureUri != null) deleteQuietly(captureUri);
+            finishWith(null);
+            return;
+        }
+        capturePicked = captureUri != null && list.contains(captureUri);
+        // v2.2: copia o conteúdo para cacheDir/uploads e devolve o Uri do nosso provider
+        // (o content:// temporário do seletor chegava vazio ao WebView da janela flutuante).
+        // v2.3: arquivos pequenos (ou que falham, ex.: Uri sem permissão) são resolvidos na hora;
+        //       arquivos grandes continuam em segundo plano com aviso de progresso.
+        final int n = list.size();
+        copyResults = new Uri[n];
+        pendingCopies = 0;
+        for (int i = 0; i < n; i++) {
+            final Uri u = list.get(i);
+            if (u == null) continue;
+            final int idx = i;
+            FileStore.CopyTask task = null;
+            try {
+                task = FileStore.copyToUploadsMaybeAsync(this, u,
+                        new FileStore.Progress() {
+                            @Override public void onProgress(final long done, final long total) {
+                                runOnUiThread(new Runnable() {
+                                    @Override public void run() { showCopyProgress(done, total); }
+                                });
+                            }
+                        },
+                        new FileStore.Done() {
+                            @Override public void onDone(Uri uri) { onCopyDone(idx, u, uri); }
+                        });
+            } catch (Throwable ignored) {}
+            if (task != null && task.pending) {
+                pendingCopies++;
+                copyResults[i] = u; // provisório; trocado quando a cópia terminar
+            } else {
+                copyResults[i] = (task != null && task.uri != null) ? task.uri : u;
             }
         }
+        if (pendingCopies == 0) {
+            finishWithCopies();
+            return;
+        }
+        showCopyProgress(0, -1);
+    }
+
+    /** Chamado na thread principal quando uma cópia em segundo plano termina. */
+    private void onCopyDone(int idx, Uri original, Uri copied) {
+        if (isFinishing() || isDestroyed()) return;
+        if (copyResults == null || idx < 0 || idx >= copyResults.length) return;
+        copyResults[idx] = copied != null ? copied : original;
+        pendingCopies--;
+        if (pendingCopies <= 0) finishWithCopies();
+    }
+
+    private void showCopyProgress(long done, long total) {
+        if (isFinishing() || isDestroyed()) return;
+        long now = SystemClock.uptimeMillis();
+        if (lastProgressToast != 0 && now - lastProgressToast < 400) return;
+        lastProgressToast = now;
+        String msg;
+        if (total > 0) msg = L.s("Copiando arquivo… ") + Math.min(99, (int) (done * 100 / total)) + "%";
+        else msg = L.s("Copiando arquivo… ") + Math.max(1, done / 1024) + " KB";
+        try { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
+    }
+
+    private Uri[] compact(Uri[] arr) {
+        if (arr == null) return null;
+        List<Uri> out = new ArrayList<>();
+        for (Uri u : arr) if (u != null) out.add(u);
+        return out.isEmpty() ? null : out.toArray(new Uri[0]);
+    }
+
+    private void finishWithCopies() {
+        Uri[] result = compact(copyResults);
         if (captureUri != null) {
-            if (result != null && listContains(result, captureUri)) finalizeCapture(captureUri);
+            if (result != null && capturePicked) finalizeCapture(captureUri);
             else deleteQuietly(captureUri);
         }
         finishWith(result);

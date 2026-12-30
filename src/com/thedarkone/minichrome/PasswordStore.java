@@ -43,6 +43,11 @@ public final class PasswordStore {
     private static PasswordStore inst;
     private final Context app;
     private final SharedPreferences sp;
+    // v2.3: cache em memória (evita descriptografar AES-GCM a cada consulta na thread principal)
+    private String cachedRaw;
+    private List<Entry> cachedList;
+    private SecretKey cachedKey;
+    private boolean keyResolved;
 
     private PasswordStore(Context c) {
         app = c.getApplicationContext();
@@ -82,6 +87,13 @@ public final class PasswordStore {
     }
 
     private SecretKey key() {
+        if (keyResolved && cachedKey != null) return cachedKey;
+        SecretKey k = resolveKey();
+        if (k != null) { cachedKey = k; keyResolved = true; }
+        return k;
+    }
+
+    private SecretKey resolveKey() {
         try {
             KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
@@ -175,9 +187,13 @@ public final class PasswordStore {
         try {
             String stored = sp.getString(K_ENTRIES, null);
             if (stored == null) return new ArrayList<>();
+            if (cachedList != null && stored.equals(cachedRaw)) return new ArrayList<>(cachedList);
             String json = decrypt(stored);
             if (json == null) return new ArrayList<>();
-            return fromJson(json);
+            List<Entry> parsed = fromJson(json);
+            cachedRaw = stored;
+            cachedList = parsed;
+            return new ArrayList<>(parsed);
         } catch (Throwable t) {
             return new ArrayList<>();
         }
@@ -187,7 +203,11 @@ public final class PasswordStore {
         try {
             String json = toJson(list);
             String enc = encrypt(json);
-            if (enc != null) sp.edit().putString(K_ENTRIES, enc).apply();
+            if (enc != null) {
+                sp.edit().putString(K_ENTRIES, enc).apply();
+                cachedRaw = enc;
+                cachedList = new ArrayList<>(list);
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -229,5 +249,9 @@ public final class PasswordStore {
         write(out);
     }
 
-    public void clear() { sp.edit().remove(K_ENTRIES).apply(); }
+    public void clear() {
+        sp.edit().remove(K_ENTRIES).apply();
+        cachedRaw = null;
+        cachedList = null;
+    }
 }

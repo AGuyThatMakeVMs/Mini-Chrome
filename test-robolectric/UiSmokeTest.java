@@ -27,10 +27,14 @@ import com.thedarkone.minichrome.FileChooserActivity;
 import com.thedarkone.minichrome.FileChooserBridge;
 import com.thedarkone.minichrome.FileChooserHelper;
 import com.thedarkone.minichrome.FileChooserSpec;
+import com.thedarkone.minichrome.FileStore;
+import com.thedarkone.minichrome.Downloads;
+import com.thedarkone.minichrome.DownloadsManager;
 import com.thedarkone.minichrome.IconView;
 import com.thedarkone.minichrome.KeyAccessibilityService;
 import com.thedarkone.minichrome.L;
 import com.thedarkone.minichrome.MiniBar;
+import com.thedarkone.minichrome.MiniFilesProvider;
 import com.thedarkone.minichrome.OverlayService;
 import com.thedarkone.minichrome.PermissionActivity;
 import com.thedarkone.minichrome.PermissionBridge;
@@ -332,7 +336,7 @@ public class UiSmokeTest {
         collectTexts(act.getWindow().getDecorView(), after);
         assertTrue(hasTextContaining(after, "Start"));
         assertTrue(hasTextContaining(after, "More options"));
-        assertTrue(hasTextContaining(after, "Mini Chrome 2.2"));
+        assertTrue(hasTextContaining(after, "Mini Chrome 2.3"));
         assertFalse(hasTextContaining(after, "Valores"));
         assertFalse(hasTextContaining(after, "Trade"));
         assertFalse(hasTextContaining(after, "Miras"));
@@ -1365,7 +1369,7 @@ public class UiSmokeTest {
         Settings st = Settings.get(app);
         st.setDiagGamepad(false);
         StartActivity act = Robolectric.buildActivity(StartActivity.class).setup().get();
-        View ver = findClickable(act.getWindow().getDecorView(), "Mini Chrome 2.2");
+        View ver = findClickable(act.getWindow().getDecorView(), "Mini Chrome 2.3");
         assertNotNull(ver);
         for (int i = 0; i < 6; i++) ver.performClick();
         assertFalse("6 toques ainda não ativam", st.diagGamepad());
@@ -1621,5 +1625,141 @@ public class UiSmokeTest {
         assertEquals("doc.pdf", n1);
         assertTrue(new java.io.File(dir, n1).createNewFile());
         assertEquals("doc_1.pdf", com.thedarkone.minichrome.FileStore.uniqueName(dir, "doc.pdf"));
+    }
+
+    // ---------------- v2.3: otimizações ----------------
+
+    @Test public void transfersPanelUpdatesRowInPlaceAndPollOnlyWhileRunning() {
+        Settings st = Settings.get(app);
+        st.clearDownloads();
+        List<Downloads.Entry> list = new ArrayList<>();
+        Downloads.Entry run = new Downloads.Entry(7L, "video.mp4", "https://exemplo.com/video.mp4", "video/mp4", 1700000000000L);
+        run.total = 1000; run.done = 200; run.status = Downloads.STATUS_RUNNING;
+        Downloads.Entry done = new Downloads.Entry(8L, "foto.png", "https://exemplo.com/foto.png", "image/png", 1700000001000L);
+        done.total = 2048; done.done = 2048; done.status = Downloads.STATUS_DONE;
+        list.add(run);
+        list.add(done);
+        st.saveDownloads(list);
+        BrowserWindow w = newBrowser(new ArrayList<String>());
+        if (w == null) return;
+        w.setTransfersOpen(true);
+        assertTrue("com download em andamento o polling fica ativo", w.isTransfersPolling());
+        assertEquals("duas linhas montadas", 2, w.transferRowCount());
+        List<TextView> tvs = new ArrayList<>();
+        collectTvs(w, tvs);
+        TextView detail = null;
+        for (TextView t : tvs) {
+            if (t.getText() != null && t.getText().toString().contains("Baixando")) { detail = t; break; }
+        }
+        assertNotNull("linha 'Baixando…' presente", detail);
+        assertTrue("mostra 20%: " + detail.getText(), detail.getText().toString().contains("20%"));
+        // só o progresso mudou (mesmo status): a linha é atualizada no lugar, sem recriar views
+        run.done = 600;
+        st.saveDownloads(list);
+        w.updateTransfersPanel();
+        assertEquals("não recria linhas", 2, w.transferRowCount());
+        assertTrue("mesma TextView atualizada: " + detail.getText(), detail.getText().toString().contains("60%"));
+        int baixando = 0;
+        List<TextView> tvs2 = new ArrayList<>();
+        collectTvs(w, tvs2);
+        for (TextView t : tvs2) if (t.getText() != null && t.getText().toString().contains("Baixando")) baixando++;
+        assertEquals("continua existindo uma única linha de progresso", 1, baixando);
+        // status mudou (terminou): aí sim a lista é refeita
+        run.done = run.total; run.status = Downloads.STATUS_DONE;
+        st.saveDownloads(list);
+        w.updateTransfersPanel();
+        assertEquals(2, w.transferRowCount());
+        List<String> texts = new ArrayList<>();
+        collectTexts(w, texts);
+        assertFalse("não mostra mais Baixando: " + texts, hasTextContaining(texts, "Baixando"));
+        // sem download em andamento, o polling para
+        w.setTransfersOpen(false);
+        w.setTransfersOpen(true);
+        assertFalse("sem download ativo não há polling", w.isTransfersPolling());
+        // o listener do DownloadsManager atualiza o painel sozinho (sem polling)
+        DownloadsManager.clear(app);
+        List<String> texts3 = new ArrayList<>();
+        collectTexts(w, texts3);
+        assertTrue("painel vazio pelo listener: " + texts3, hasTextContaining(texts3, "Nenhuma transferência."));
+        w.setTransfersOpen(false);
+    }
+
+    @Test public void screenOffStopsRotationFallbackAndScreenOnResumes() {
+        OverlayService svc = newOverlay(null);
+        if (svc == null) return;
+        try {
+            assertTrue("fallback agendado com janela e tela ligada", svc.isRotateFallbackScheduled());
+            assertTrue(svc.isScreenOn());
+            app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
+            ShadowLooper.idleMainLooper();
+            assertFalse("tela apagada", svc.isScreenOn());
+            assertFalse("sem fallback com tela apagada", svc.isRotateFallbackScheduled());
+            app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON));
+            ShadowLooper.idleMainLooper();
+            assertTrue("tela ligada de novo", svc.isScreenOn());
+            assertTrue("fallback volta com tela ligada", svc.isRotateFallbackScheduled());
+        } finally {
+            stopOverlay(svc);
+        }
+    }
+
+    @Test public void fileStoreCopiesLargeFileInBackgroundWithProgress() throws Exception {
+        java.io.File src = new java.io.File(app.getCacheDir(), "grande_" + System.nanoTime() + ".bin");
+        byte[] data = new byte[300 * 1024];
+        new java.util.Random(42).nextBytes(data);
+        java.io.FileOutputStream fos = new java.io.FileOutputStream(src);
+        fos.write(data);
+        fos.close();
+        final List<String> progressEvents = new ArrayList<>();
+        final Uri[] doneUri = {null};
+        final boolean[] done = {false};
+        FileStore.CopyTask task = FileStore.copyToUploadsMaybeAsync(app, Uri.fromFile(src),
+                new FileStore.Progress() {
+                    @Override public void onProgress(long d, long total) { progressEvents.add(d + "/" + total); }
+                },
+                new FileStore.Done() {
+                    @Override public void onDone(Uri uri) { done[0] = true; doneUri[0] = uri; }
+                });
+        assertTrue("arquivo grande continua em segundo plano", task.pending);
+        long waitUntil = System.currentTimeMillis() + 8000;
+        while (!done[0] && System.currentTimeMillis() < waitUntil) {
+            Thread.sleep(25);
+            ShadowLooper.idleMainLooper();
+        }
+        assertTrue("conclusão chamada na thread principal", done[0]);
+        assertNotNull("uri do provider", doneUri[0]);
+        assertEquals(MiniFilesProvider.AUTHORITY, doneUri[0].getAuthority());
+        java.io.File out = new java.io.File(FileStore.uploadsDir(app), doneUri[0].getLastPathSegment());
+        assertEquals("tamanho copiado", data.length, out.length());
+        byte[] copied = new byte[data.length];
+        java.io.FileInputStream fis = new java.io.FileInputStream(out);
+        int read = 0;
+        while (read < copied.length) {
+            int n = fis.read(copied, read, copied.length - read);
+            if (n <= 0) break;
+            read += n;
+        }
+        fis.close();
+        assertEquals("bytes copiados", read, data.length);
+        assertTrue("conteúdo idêntico", java.util.Arrays.equals(data, copied));
+        assertFalse("houve progresso reportado", progressEvents.isEmpty());
+        // arquivo pequeno: resolvido na hora (síncrono), como na v2.2
+        java.io.File small = new java.io.File(app.getCacheDir(), "pequeno_" + System.nanoTime() + ".txt");
+        java.io.FileOutputStream f2 = new java.io.FileOutputStream(small);
+        f2.write("abc".getBytes());
+        f2.close();
+        final boolean[] called = {false};
+        FileStore.CopyTask t2 = FileStore.copyToUploadsMaybeAsync(app, Uri.fromFile(small), null,
+                new FileStore.Done() { @Override public void onDone(Uri uri) { called[0] = true; } });
+        assertFalse(t2.pending);
+        assertNotNull("pequeno pronto na hora", t2.uri);
+        assertFalse("pequeno não usa callback assíncrono", called[0]);
+        // limpeza de uploads antigos
+        java.io.File old = new java.io.File(FileStore.uploadsDir(app), "velho.bin");
+        old.createNewFile();
+        old.setLastModified(System.currentTimeMillis() - 48L * 3600 * 1000);
+        FileStore.prune(app, 24L * 3600 * 1000, 200L * 1024 * 1024);
+        assertFalse("arquivo com mais de 24 h removido", old.exists());
+        assertTrue("arquivo novo preservado", out.exists());
     }
 }
