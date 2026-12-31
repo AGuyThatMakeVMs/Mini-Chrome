@@ -648,7 +648,14 @@ const I18N = {
 
 function setLang(lang){
   const dict = I18N[lang] || I18N.en;
-  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  const isPt = lang === 'pt';
+  document.documentElement.lang = isPt ? 'pt-BR' : 'en';
+  // Each language has its own canonical URL: / for English, /?lang=pt for Portuguese.
+  const selfUrl = isPt ? 'https://minichrome.pages.dev/?lang=pt' : 'https://minichrome.pages.dev/';
+  const canon = document.querySelector('link[rel="canonical"]');
+  if (canon) canon.setAttribute('href', selfUrl);
+  const ogUrl = document.querySelector('meta[property="og:url"]');
+  if (ogUrl) ogUrl.setAttribute('content', selfUrl);
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const v = dict[el.getAttribute('data-i18n')];
     if (v !== undefined) el.innerHTML = v;
