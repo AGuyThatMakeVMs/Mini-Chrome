@@ -6,6 +6,9 @@
 <title>Mini Chrome — a floating browser window for Android</title>
 <meta name="description" content="Mini Chrome is a tiny unofficial Android browser that opens in a draggable, resizable Chrome-style window on top of your other apps. Free, MIT licensed, ~141 KB.">
 <link rel="canonical" href="https://minichrome.pages.dev/">
+<link rel="alternate" hreflang="en" href="https://minichrome.pages.dev/">
+<link rel="alternate" hreflang="pt-BR" href="https://minichrome.pages.dev/?lang=pt">
+<link rel="alternate" hreflang="x-default" href="https://minichrome.pages.dev/">
 <meta name="theme-color" content="#080b10">
 <meta name="color-scheme" content="dark">
 <meta property="og:type" content="website">
@@ -663,7 +666,8 @@ function setLang(lang){
 
 (function(){
   let saved = null;
-  try { saved = localStorage.getItem('mc-lang'); } catch(e) {}
+  try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'pt' || q === 'en') saved = q; } catch(e) {}
+  if (!saved) { try { saved = localStorage.getItem('mc-lang'); } catch(e) {} }
   if (!saved) saved = (navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en';
   setLang(saved === 'pt' ? 'pt' : 'en');
 })();
