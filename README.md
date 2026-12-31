@@ -167,7 +167,7 @@ The site lives at **[minichrome.pages.dev](https://minichrome.pages.dev/)**, dep
 
 The page has English and Portuguese versions (EN/PT switch in the header, saved in `localStorage`), its own Open Graph preview image at `docs/assets/og-mini-chrome.jpg` (1200x630, used by WhatsApp, Discord, Telegram and X link previews) and illustrated mockups in `docs/assets/shot-*.jpg`.
 
-For search engines, `docs/robots.txt` allows every crawler and points to `docs/sitemap.xml`. The sitemap lists the English home (`https://minichrome.pages.dev/`) and the Portuguese URL (`https://minichrome.pages.dev/?lang=pt`, the same page opened with `?lang=pt`) with `hreflang` alternates for `en`, `pt-BR` and `x-default`. When the page changes, bump `<lastmod>` in `docs/sitemap.xml` to the new date.
+For search engines, `docs/robots.txt` allows every crawler and lists two sitemaps: `docs/sitemap.xml` (one URL, the home `https://minichrome.pages.dev/`) and `docs/sitemap_index.xml` (a sitemap index that points to `sitemap.xml`). When the page changes, bump `<lastmod>` in both files to the new date. Each language has its own canonical URL: `/` for English and `/?lang=pt` for Portuguese; the small Cloudflare Pages worker in `docs/_worker.js` rewrites the `canonical` and `og:url` tags on the server for `/?lang=pt`, and the page script does the same in the browser when the language is switched. Deploy the folder with `wrangler pages deploy docs --project-name minichrome --branch main` so the worker is compiled and uploaded with the assets.
 
 ### Tests
 
