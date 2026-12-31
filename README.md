@@ -16,7 +16,7 @@ Open any website in a draggable, resizable, Chrome-style window that floats over
 
 <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-v2.3-4285F4?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
 
-[Website](https://aguythatmakevms.github.io/Mini-Chrome/) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases) · [Guia em português](docs/LEIA-ME.md)
+[Website](https://minichrome.pages.dev/) · [Changelog](CHANGELOG.md) · [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases) · [Guia em português](docs/LEIA-ME.md)
 
 </div>
 
@@ -161,9 +161,11 @@ If `build-tools/35.0.0` or `platforms/android-35` is missing, the script falls b
 
 Every push and pull request runs [`.github/workflows/build.yml`](.github/workflows/build.yml), which uses the Android SDK that ships with GitHub's Ubuntu runners (adding `platforms;android-35` and `build-tools;35.0.0` if they are missing), runs `./build.sh` on a clean checkout and uploads the APK as a workflow artifact. The workflow does not publish releases; releases are attached manually.
 
-### Project website (GitHub Pages)
+### Project website (Cloudflare Pages + GitHub Pages mirror)
 
-The site at [aguythatmakevms.github.io/Mini-Chrome](https://aguythatmakevms.github.io/Mini-Chrome/) is served from the **`gh-pages` branch**, which mirrors the `docs/` folder (the landing page `docs/index.html`, the banner, illustration and icon, and the Portuguese guide). After editing anything in `docs/`, copy the folder to `gh-pages` again so the site picks up the change.
+The site lives at **[minichrome.pages.dev](https://minichrome.pages.dev/)**, deployed from the `docs/` folder to the Cloudflare Pages project `minichrome`. The same folder is mirrored to the **`gh-pages` branch**, so [aguythatmakevms.github.io/Mini-Chrome](https://aguythatmakevms.github.io/Mini-Chrome/) keeps serving an identical copy. After editing anything in `docs/`, deploy it to Pages again and copy the folder to `gh-pages` so both addresses stay in sync.
+
+The page has English and Portuguese versions (EN/PT switch in the header, saved in `localStorage`), its own Open Graph preview image at `docs/assets/og-mini-chrome.jpg` (1200x630, used by WhatsApp, Discord, Telegram and X link previews) and illustrated mockups in `docs/assets/shot-*.jpg`.
 
 ### Tests
 
@@ -254,7 +256,7 @@ Mini-Chrome/
 - Baixe o APK em [Releases](https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest).
 - Guia completo em português: [docs/LEIA-ME.md](docs/LEIA-ME.md).
 - Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
-- Página do projeto: [aguythatmakevms.github.io/Mini-Chrome](https://aguythatmakevms.github.io/Mini-Chrome/).
+- Página do projeto: [minichrome.pages.dev](https://minichrome.pages.dev/) (espelho no GitHub Pages: [aguythatmakevms.github.io/Mini-Chrome](https://aguythatmakevms.github.io/Mini-Chrome/)).
 
 Para compilar: `./build.sh` (precisa de JDK 11+ e Android SDK com `android-35` e `build-tools/35.0.0`).
 
