@@ -167,6 +167,8 @@ The site lives at **[minichrome.pages.dev](https://minichrome.pages.dev/)**, dep
 
 The page has English and Portuguese versions (EN/PT switch in the header, saved in `localStorage`), its own Open Graph preview image at `docs/assets/og-mini-chrome.jpg` (1200x630, used by WhatsApp, Discord, Telegram and X link previews) and illustrated mockups in `docs/assets/shot-*.jpg`.
 
+For search engines, `docs/robots.txt` allows every crawler and points to `docs/sitemap.xml`. The sitemap lists the English home (`https://minichrome.pages.dev/`) and the Portuguese URL (`https://minichrome.pages.dev/?lang=pt`, the same page opened with `?lang=pt`) with `hreflang` alternates for `en`, `pt-BR` and `x-default`. When the page changes, bump `<lastmod>` in `docs/sitemap.xml` to the new date.
+
 ### Tests
 
 The repository also contains plain-JVM tests (`test/BrowserLogicTest.java`) and Robolectric smoke tests (`test-robolectric/UiSmokeTest.java`), run by `tools/run-tests.sh`. That script expects a local Maven cache with Robolectric and a previous `./build.sh`; it is meant for development machines, not for CI.
