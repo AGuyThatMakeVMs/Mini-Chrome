@@ -5,116 +5,244 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Chrome — a floating browser window for Android</title>
 <meta name="description" content="Mini Chrome is a tiny unofficial Android browser that opens in a draggable, resizable Chrome-style window on top of your other apps. Free, MIT licensed, ~141 KB.">
+<link rel="canonical" href="https://minichrome.pages.dev/">
+<meta name="theme-color" content="#080b10">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mini Chrome">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="Mini Chrome — floating browser for Android">
-<meta property="og:description" content="A tiny floating browser window for Android. Tabs, favorites, voice search, three languages.">
-<meta property="og:image" content="assets/banner.png">
+<meta property="og:description" content="A tiny floating browser window for Android. Tabs, favorites, voice search, gamepad support and up to 4 windows at once — free APK, ~141 KB.">
+<meta property="og:url" content="https://minichrome.pages.dev/">
+<meta property="og:image" content="https://minichrome.pages.dev/assets/og-mini-chrome.jpg">
+<meta property="og:image:secure_url" content="https://minichrome.pages.dev/assets/og-mini-chrome.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mini Chrome — A browser in a floating window. Free APK for Android.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mini Chrome — floating browser for Android">
+<meta name="twitter:description" content="A tiny floating browser window for Android. Tabs, favorites, voice search, gamepad support and up to 4 windows at once.">
+<meta name="twitter:image" content="https://minichrome.pages.dev/assets/og-mini-chrome.jpg">
+<meta name="twitter:image:alt" content="Mini Chrome — A browser in a floating window.">
 <link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mini Chrome",
+  "operatingSystem": "Android 8.0+",
+  "applicationCategory": "BrowserApplication",
+  "softwareVersion": "2.3",
+  "fileSize": "144179",
+  "license": "https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/LICENSE",
+  "downloadUrl": "https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest",
+  "url": "https://minichrome.pages.dev/",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "description": "A tiny unofficial Android browser that opens in a draggable, resizable Chrome-style window on top of your other apps."
+}
+</script>
 <style>
   :root{
-    --bg:#0b0d12; --bg2:#0f131b; --card:#141923; --card2:#181e2a; --line:#232b3a;
-    --text:#e8eaed; --muted:#9aa4b2; --dim:#6b7686;
-    --blue:#4285f4; --red:#ea4335; --yellow:#fbbc05; --green:#34a853;
-    --radius:16px; --max:1120px;
+    --bg:#080b10; --bg-2:#0b1017; --panel:#0f1520; --panel-2:#131b28; --panel-3:#182233;
+    --line:#1c2634; --line-2:#2a3749; --text:#f1f4f8; --muted:#9aa7b8; --dim:#68758a;
+    --green:#34a853; --green-hi:#46c26a; --green-soft:rgba(52,168,83,.14);
+    --blue:#4285f4; --red:#ea4335; --yellow:#fbbc05;
+    --radius:18px; --radius-sm:12px; --max:1140px;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  a{color:#8ab4f8;text-decoration:none}
+  html{scroll-behavior:smooth;scroll-padding-top:84px;background:var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.62 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  a{color:#9cc2ff;text-decoration:none}
   a:hover{text-decoration:underline}
   img{max-width:100%;display:block}
-  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-  .nav{position:sticky;top:0;z-index:10;background:rgba(11,13,18,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  .nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);letter-spacing:-.01em}
-  .brand img{width:30px;height:30px;border-radius:8px}
-  .nav nav{margin-left:auto;display:flex;gap:22px;align-items:center;flex-wrap:wrap}
-  .nav nav a{color:var(--muted);font-size:14px;font-weight:500}
-  .nav nav a:hover{color:var(--text);text-decoration:none}
-  .lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-  .lang button{background:transparent;border:0;color:var(--muted);padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
-  .lang button.on{background:var(--blue);color:#fff;font-weight:600}
-  .hero{padding:72px 0 56px;background:radial-gradient(900px 420px at 12% 0%,rgba(66,133,244,.18),transparent 70%),radial-gradient(700px 380px at 95% 25%,rgba(52,168,83,.10),transparent 70%)}
-  .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
-  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:13px}
+  figure{margin:0}
+  pre{min-width:0}
+  .grid>*,.shots>*,.dl>*,.build>*,.rels>*,.warn>*,.foot>*{min-width:0}
+  .wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 22px}
+  .grad{background:linear-gradient(96deg,#46c26a 0%,#8fd14f 30%,#4285f4 68%,#8ab4f8 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* ---------- top bar ---------- */
+  .top{position:sticky;top:0;z-index:50;background:rgba(8,11,16,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+  .top .wrap{display:flex;align-items:center;gap:18px;height:66px}
+  .brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:800;font-size:17.5px;letter-spacing:-.02em}
+  .brand:hover{text-decoration:none}
+  .brand img{width:30px;height:30px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .links{display:flex;align-items:center;gap:4px;margin-left:auto}
+  .links a{color:var(--muted);font-size:14.5px;font-weight:600;padding:8px 12px;border-radius:10px}
+  .links a:hover{color:var(--text);background:rgba(255,255,255,.05);text-decoration:none}
+  .lang{display:inline-flex;margin-left:8px;padding:3px;border:1px solid var(--line-2);border-radius:999px;background:var(--panel)}
+  .lang button{border:0;background:transparent;color:var(--muted);font:700 12.5px/1 var(--font);letter-spacing:.04em;padding:7px 10px;border-radius:999px;cursor:pointer}
+  .lang button.on{background:var(--green);color:#fff}
+  .gh{display:inline-flex;align-items:center;gap:7px;margin-left:6px;padding:9px 13px;border-radius:11px;border:1px solid var(--line-2);background:var(--panel);color:var(--text)!important;font-size:14px;font-weight:700}
+  .gh:hover{background:var(--panel-2);text-decoration:none}
+  .gh svg{width:17px;height:17px}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;overflow:hidden;padding:72px 0 34px}
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(760px 520px at 6% 0%,rgba(52,168,83,.26),transparent 66%),
+    radial-gradient(700px 520px at 96% 8%,rgba(66,133,244,.22),transparent 68%),
+    radial-gradient(520px 380px at 62% 108%,rgba(251,188,5,.09),transparent 70%)}
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+    background-size:46px 46px;
+    -webkit-mask-image:radial-gradient(ellipse at 40% 30%,#000 12%,transparent 72%);mask-image:radial-gradient(ellipse at 40% 30%,#000 12%,transparent 72%)}
+  .hero .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.04fr .96fr;gap:44px;align-items:center}
+  .pill{display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;border:1px solid var(--line-2);background:rgba(15,21,32,.8);color:#c9d4e2;font-size:13.5px;font-weight:600}
   .pill b{color:var(--text)}
-  .dots{display:inline-flex;gap:3px}
-  .dots i{width:7px;height:7px;border-radius:50%;display:inline-block}
-  h1{font-size:clamp(2.1rem,4.6vw,3.5rem);line-height:1.08;letter-spacing:-.03em;margin:20px 0 16px}
-  .lead{font-size:1.12rem;color:var(--muted);max-width:34em}
-  .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
-  .btn{display:inline-flex;align-items:center;gap:9px;padding:12px 20px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--card);transition:transform .12s ease,border-color .12s}
-  .btn:hover{text-decoration:none;transform:translateY(-1px);border-color:#39465c}
-  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 8px 24px rgba(66,133,244,.35)}
-  .btn.primary:hover{background:#5b96f6}
-  .btn svg{width:18px;height:18px}
-  .small{font-size:13px;color:var(--dim);margin-top:16px}
-  .hero-art{position:relative}
-  .hero-art img{width:100%;height:auto;border-radius:20px;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.5)}
-  section{padding:64px 0;border-top:1px solid var(--line)}
-  .eyebrow{color:var(--blue);font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px}
-  h2{font-size:clamp(1.6rem,3vw,2.2rem);letter-spacing:-.02em;margin:0 0 10px;line-height:1.15}
-  .sub{color:var(--muted);max-width:46em;margin:0 0 34px}
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
-  .card h3{margin:14px 0 6px;font-size:1.05rem;letter-spacing:-.01em}
-  .card p{margin:0;color:var(--muted);font-size:14.5px}
-  .ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line)}
-  .ico svg{width:20px;height:20px}
-  .dl{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:start}
-  .dl-main{background:linear-gradient(160deg,#16223a,#131822);border:1px solid #2a3b58;border-radius:20px;padding:30px}
-  .dl-main h3{margin:0 0 4px;font-size:1.5rem}
-  .dl-main p{color:var(--muted);margin:0 0 22px}
-  table{width:100%;border-collapse:collapse;font-size:14.5px}
-  th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em}
-  td:first-child{white-space:nowrap}
-  .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(66,133,244,.16);color:#8ab4f8}
-  .tag.pre{background:rgba(251,188,5,.12);color:#fdd663}
-  .tl{display:grid;gap:16px}
-  .rel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
-  .rel header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
-  .rel h3{margin:0;font-size:1.15rem}
-  .rel time{color:var(--dim);font-size:13px}
-  .rel ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14.5px}
-  .rel li{margin:3px 0}
-  .steps{counter-reset:s;display:grid;gap:12px;padding:0;margin:0;list-style:none}
-  .steps li{counter-increment:s;position:relative;padding:14px 16px 14px 56px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--muted)}
-  .steps li::before{content:counter(s);position:absolute;left:16px;top:13px;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center}
+  .dots{display:inline-flex;gap:5px}
+  .dots i{width:9px;height:9px;border-radius:50%;display:block}
+  h1{font-size:clamp(2.2rem,4.1vw,3.4rem);line-height:1.03;letter-spacing:-.04em;font-weight:800;margin:20px 0 0}
+  .lead{color:var(--muted);font-size:clamp(1rem,1.35vw,1.16rem);margin:20px 0 0;max-width:33em}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:14px 22px;border-radius:14px;font-weight:700;font-size:16px;border:1px solid var(--line-2);background:var(--panel);color:var(--text);cursor:pointer;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+  .btn:hover{text-decoration:none;transform:translateY(-1px);background:var(--panel-2)}
+  .btn svg{width:19px;height:19px;flex:none}
+  .btn.primary{background:linear-gradient(180deg,#3cb55d,#2c9648);border-color:#2f9d4e;color:#fff;box-shadow:0 12px 30px rgba(52,168,83,.32)}
+  .btn.primary:hover{background:linear-gradient(180deg,#45c268,#31a250);box-shadow:0 14px 34px rgba(52,168,83,.42)}
+  .btn.big{padding:17px 28px;font-size:17.5px;border-radius:16px}
+  .note{margin:18px 0 0;color:var(--dim);font-size:13.5px}
+  .art{position:relative}
+  .art .frame{position:relative;border-radius:24px;border:1px solid var(--line-2);background:linear-gradient(160deg,#101826,#0a0e15);padding:10px;box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.02) inset}
+  .art img{width:100%;height:auto;border-radius:16px}
+  .chip{position:absolute;display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:12px;border:1px solid var(--line-2);background:rgba(12,17,25,.92);backdrop-filter:blur(8px);font-size:13px;font-weight:700;color:#dbe4ef;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  .chip i{width:8px;height:8px;border-radius:50%;background:var(--green-hi);box-shadow:0 0 10px var(--green-hi);display:block}
+  .chip.a{left:-14px;bottom:44px}
+  .chip.b{right:-8px;top:34px}
+
+  /* ---------- stats ---------- */
+  .stats{position:relative;z-index:1;margin-top:44px;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(180deg,rgba(19,27,40,.9),rgba(13,18,27,.9));overflow:hidden}
+  .stat{padding:20px 22px;border-right:1px solid var(--line)}
+  .stat:last-child{border-right:0}
+  .stat strong{display:block;font-size:1.55rem;white-space:nowrap;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+  .stat span{display:block;margin-top:5px;color:var(--dim);font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+
+  /* ---------- sections ---------- */
+  section.block{padding:76px 0 0}
+  .eyebrow{margin:0 0 10px;color:var(--green-hi);font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+  h2{font-size:clamp(1.7rem,2.9vw,2.35rem);line-height:1.12;letter-spacing:-.03em;font-weight:800;margin:0}
+  .sub{color:var(--muted);margin:14px 0 0;max-width:44em;font-size:1.02rem}
+  .head{max-width:760px}
+
+  /* features */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}
+  .card{position:relative;background:linear-gradient(180deg,rgba(19,27,40,.92),rgba(14,20,30,.92));border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;transition:border-color .2s ease,transform .2s ease}
+  .card:hover{border-color:#2f4257;transform:translateY(-2px)}
+  .ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;border:1px solid var(--line-2);background:var(--panel-2)}
+  .ico svg{width:21px;height:21px}
+  .card h3{margin:16px 0 7px;font-size:1.06rem;letter-spacing:-.015em;font-weight:750}
+  .card p{margin:0;color:var(--muted);font-size:14.6px;line-height:1.58}
+  .g .ico{background:var(--green-soft);border-color:rgba(52,168,83,.35)}
+  .b .ico{background:rgba(66,133,244,.14);border-color:rgba(66,133,244,.35)}
+  .y .ico{background:rgba(251,188,5,.12);border-color:rgba(251,188,5,.32)}
+  .r .ico{background:rgba(234,67,53,.12);border-color:rgba(234,67,53,.32)}
+
+  /* screenshots */
+  .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px}
+  .shot{background:linear-gradient(180deg,rgba(19,27,40,.92),rgba(12,17,25,.92));border:1px solid var(--line);border-radius:var(--radius);padding:12px 12px 18px}
+  .shot img{width:100%;border-radius:12px;border:1px solid var(--line)}
+  .shot h3{margin:14px 4px 4px;font-size:1rem;letter-spacing:-.01em}
+  .shot p{margin:0 4px;color:var(--muted);font-size:14px}
+
+  /* download */
+  .dl{display:grid;grid-template-columns:1.08fr .92fr;gap:18px;margin-top:34px;align-items:start}
+  .dl-main{position:relative;overflow:hidden;border-radius:22px;border:1px solid rgba(52,168,83,.4);background:
+    radial-gradient(520px 260px at 0% 0%,rgba(52,168,83,.24),transparent 70%),
+    linear-gradient(170deg,#13202c,#0e141d);padding:30px}
+  .dl-main h3{margin:0;font-size:1.6rem;letter-spacing:-.025em}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 24px}
+  .tag{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid var(--line-2);background:rgba(10,14,21,.6);color:#c8d3e1;font-size:12.5px;font-weight:650}
+  .tag.green{border-color:rgba(52,168,83,.4);background:rgba(52,168,83,.12);color:#8ee0a5}
+  .dl-side{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 24px}
+  .dl-side h3{margin:0 0 14px;font-size:1.12rem}
+  .steps{counter-reset:s;display:grid;gap:10px;margin:0;padding:0;list-style:none}
+  .steps li{counter-increment:s;position:relative;padding:11px 12px 11px 44px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:14.2px;line-height:1.5}
+  .steps li::before{content:counter(s);position:absolute;left:11px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;font-size:12.5px;display:grid;place-items:center}
   .steps b{color:var(--text)}
-  pre{background:#0a0e15;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe0ff}
-  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
-  .build{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-  .build ul{margin:0;padding-left:20px;color:var(--muted)}
-  .build li{margin:4px 0}
-  footer{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--dim);font-size:13.5px}
-  footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
-  footer p{margin:0;max-width:52em}
-  @media (max-width:900px){
-    .hero .wrap,.dl,.build{grid-template-columns:1fr}
-    .grid{grid-template-columns:1fr 1fr}
-    .hero{padding-top:44px}
+  .warn{margin-top:18px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .warn div{display:flex;gap:11px;padding:16px 18px;border-radius:14px;border:1px solid rgba(251,188,5,.28);background:rgba(251,188,5,.06);color:#d6dde8;font-size:14px;line-height:1.5}
+  .warn svg{width:19px;height:19px;flex:none;margin-top:2px;color:var(--yellow)}
+
+  /* changelog */
+  .rels{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+  .rel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
+  .rel.latest{grid-column:1/-1;border-color:rgba(52,168,83,.4);background:linear-gradient(170deg,rgba(20,36,32,.9),rgba(14,20,28,.92))}
+  .rel header{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:8px}
+  .rel h3{margin:0;font-size:1.2rem;letter-spacing:-.02em}
+  .rel time{color:var(--dim);font-size:13px}
+  .rel header a{margin-left:auto;font-size:13px;font-weight:650}
+  .tag.pre{border-color:rgba(251,188,5,.32);background:rgba(251,188,5,.1);color:#f7d774}
+  .rel ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14.5px}
+  .rel li{margin:4px 0}
+
+  /* build */
+  .build{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:34px;align-items:start}
+  pre{margin:0;background:#070a0f;border:1px solid var(--line);border-radius:14px;padding:18px 20px;overflow:auto;font:13.5px/1.7 var(--mono);color:#cfe3ff}
+  code{font-family:var(--mono);font-size:.92em}
+  .build ul{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:14.5px}
+  .build li{margin:5px 0}
+
+  /* footer */
+  footer{margin-top:84px;border-top:1px solid var(--line);padding:40px 0 52px;color:var(--dim);font-size:13.6px;background:linear-gradient(180deg,rgba(12,17,25,.5),transparent)}
+  .foot{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}
+  .foot h4{margin:0 0 10px;color:var(--text);font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+  .foot p{margin:0 0 10px;max-width:40em}
+  .foot a{display:block;margin:5px 0;color:var(--muted)}
+  .foot a:hover{color:var(--text)}
+  .foot a.brand{display:inline-flex;margin:0 0 12px;color:var(--text)}
+
+  @media (max-width:980px){
+    .hero .wrap{grid-template-columns:1fr;gap:34px}
+    .art{order:2;max-width:620px}
+    .stats{grid-template-columns:1fr 1fr}
+    .stat:nth-child(2){border-right:0}
+    .stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--line)}
+    .grid,.shots,.warn{grid-template-columns:1fr 1fr}
+    .dl,.build,.rels{grid-template-columns:1fr}
+    .rel.latest{grid-column:auto}
+    .links a.hide-sm{display:none}
   }
-  @media (max-width:620px){
-    .grid{grid-template-columns:1fr}
-    .nav nav{gap:14px}
-    .nav nav a.hide-sm{display:none}
+  @media (max-width:640px){
+    .top .wrap{height:60px;gap:8px}
+    .brand span{display:none}
+    .links a:not(.gh),.gh span{display:none}
+    .gh{padding:9px 10px}
+    .hero{padding:44px 0 26px}
+    h1{font-size:2.15rem}
+    .cta .btn{width:100%}
+    .chip{display:none}
+    .grid,.shots,.warn{grid-template-columns:1fr}
+    .stats{grid-template-columns:1fr 1fr}
+    section.block{padding-top:56px}
+    .dl-main,.dl-side{padding:22px 18px}
+    .foot{grid-template-columns:1fr}
+    .rel header a{margin-left:0}
   }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 
-<header class="nav">
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="assets/icon.png" alt=""> Mini Chrome</a>
-    <nav>
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="30" height="30"><span>Mini Chrome</span></a>
+    <nav class="links" aria-label="Main">
       <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#screens" data-i18n="nav.screens">Screenshots</a>
       <a href="#download" data-i18n="nav.download">Download</a>
       <a href="#changelog" data-i18n="nav.changelog">Changelog</a>
       <a href="#build" class="hide-sm" data-i18n="nav.build">Build</a>
-      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome" class="hide-sm">GitHub</a>
+      <a class="gh" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        <span>GitHub</span>
+      </a>
       <span class="lang" role="group" aria-label="Language">
-        <button id="btn-en" class="on" onclick="setLang('en')">EN</button>
-        <button id="btn-pt" onclick="setLang('pt')">PT</button>
+        <button id="btn-en" class="on" type="button" onclick="setLang('en')">EN</button>
+        <button id="btn-pt" type="button" onclick="setLang('pt')">PT</button>
       </span>
     </nav>
   </div>
@@ -125,87 +253,162 @@
 <section class="hero">
   <div class="wrap">
     <div>
-      <span class="pill"><span class="dots"><i style="background:var(--red)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i></span> <b>v2.3</b> · Android 8.0+ · 141 KB</span>
-      <h1 data-i18n="hero.title">A browser in a floating window, on top of your apps.</h1>
+      <span class="pill"><span class="dots" aria-hidden="true"><i style="background:var(--red)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i></span> <b>v2.3</b> · Android 8.0+ · 141 KB</span>
+      <h1 data-i18n="hero.title">A browser in a <span class="grad">floating window</span>, on top of your apps.</h1>
       <p class="lead" data-i18n="hero.lead">Mini Chrome opens a Chrome-style window over the Android home screen and over whatever you are using. Drag it, resize it, keep up to 5 tabs, open up to 4 windows at once, minimize it to a small floating bar and bring it back whenever you want.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+        <a class="btn primary big" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
           <span data-i18n="hero.download">Download APK v2.3</span>
         </a>
-        <a class="btn" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
-          GitHub
+        <a class="btn big" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+          <span data-i18n="hero.github">View source</span>
         </a>
       </div>
-      <p class="small" data-i18n="hero.small">Free and open source (MIT). Debug-signed test build. No ads, no analytics, no accounts.</p>
+      <p class="note" data-i18n="hero.small">Free and open source (MIT). Debug-signed test build. No ads, no analytics, no accounts.</p>
+      <div class="stats" role="list">
+        <div class="stat" role="listitem"><strong>141 KB</strong><span data-i18n="stats.s1">APK size</span></div>
+        <div class="stat" role="listitem"><strong>5</strong><span data-i18n="stats.s2">Tabs per window</span></div>
+        <div class="stat" role="listitem"><strong>4</strong><span data-i18n="stats.s3">Windows at once</span></div>
+        <div class="stat" role="listitem"><strong>8.0+</strong><span data-i18n="stats.s4">Android version</span></div>
+      </div>
     </div>
-    <div class="hero-art">
-      <img src="assets/illustration.svg" alt="Illustration of the Mini Chrome floating window" width="1100" height="770">
+    <div class="art">
+      <div class="frame"><img src="assets/illustration.svg" alt="Illustration of the Mini Chrome floating window over an Android home screen" width="1100" height="770"></div>
+      <span class="chip a"><i></i><span data-i18n="hero.chip1">Floats over any app</span></span>
+      <span class="chip b"><i></i><span data-i18n="hero.chip2">Resize from any edge</span></span>
     </div>
   </div>
 </section>
 
-<section id="features">
+<section class="block" id="features">
   <div class="wrap">
-    <p class="eyebrow" data-i18n="features.eyebrow">Features</p>
-    <h2 data-i18n="features.title">A tiny window that behaves like a browser</h2>
-    <p class="sub" data-i18n="features.sub">Everything is built with the Android SDK only — no third-party libraries — and R8 minification keeps the whole app at about 141 KB.</p>
+    <div class="head">
+      <p class="eyebrow" data-i18n="features.eyebrow">Features</p>
+      <h2 data-i18n="features.title">A tiny window that behaves like a browser</h2>
+      <p class="sub" data-i18n="features.sub">Everything is built with the Android SDK only — no third-party libraries — and R8 minification keeps the whole app at about 141 KB.</p>
+    </div>
     <div class="grid">
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8h18"/></svg></span>
-        <h3 data-i18n="f1.t">Floating Chrome-style window</h3>
+      <article class="card g">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#46c26a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8h18M7 6h.01M10 6h.01M13 6h.01"/></svg></span>
+        <h3 data-i18n="f1.t">Resizable floating window</h3>
         <p data-i18n="f1.d">Title bar with minimize, maximize and close, drag by the title, double-tap to maximize and resize from every edge or the corner grip.</p>
-      </div>
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fdd663" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M8 6v4"/></svg></span>
-        <h3 data-i18n="f2.t">Up to 4 windows, 5 tabs each</h3>
-        <p data-i18n="f2.d">Each window has its own tabs, position, size, mini bar and saved session. Open tabs, the active tab and the geometry come back next time.</p>
-      </div>
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#81c995" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-        <h3 data-i18n="f3.t">Chrome-style address bar</h3>
-        <p data-i18n="f3.d">Lock or globe icon, voice search, Google Lens and favorites star. Type a domain to open it, or any other text to search on Google with Chrome-style suggestions.</p>
-      </div>
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="1.8"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg></span>
-        <h3 data-i18n="f4.t">File uploads, camera and microphone</h3>
-        <p data-i18n="f4.d">Sites open Android's file picker (multiple files and camera capture included); chosen files are copied and served by the app itself. Camera and microphone work after your permission.</p>
-      </div>
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#c58af9" stroke-width="1.8"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="#c58af9"/><circle cx="18.5" cy="13" r="1" fill="#c58af9"/></svg></span>
-        <h3 data-i18n="f5.t">Gamepad and accessibility</h3>
-        <p data-i18n="f5.d">A controller works as a mouse with an on-screen cursor. An optional accessibility service lets START open the window from anywhere.</p>
-      </div>
-      <div class="card">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#78d9ec" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span>
-        <h3 data-i18n="f6.t">Transfers, passwords and copying</h3>
-        <p data-i18n="f6.d">A Transfers panel for downloads, an encrypted password manager that fills and saves logins, and Mini Chrome's own Copy / Select all bar.</p>
-      </div>
+      </article>
+      <article class="card b">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="13" height="11" rx="2"/><rect x="8" y="9" width="13" height="11" rx="2"/></svg></span>
+        <h3 data-i18n="f2.t">Up to 4 windows at once</h3>
+        <p data-i18n="f2.d">Each window has its own tabs, position, size, mini bar and saved session. Open another from the menu or the start screen; closing one keeps the rest.</p>
+      </article>
+      <article class="card y">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbc05" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M8 6v4"/></svg></span>
+        <h3 data-i18n="f3.t">5 tabs per window</h3>
+        <p data-i18n="f3.d">A tab strip with favicons, page titles and a + button. The active tab, the open tabs and the window geometry come back next time.</p>
+      </article>
+      <article class="card r">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg></span>
+        <h3 data-i18n="f4.t">Chrome-style address bar</h3>
+        <p data-i18n="f4.d">Lock or globe icon, voice search, Google Lens and favorites star. Type a domain to open it, or any other text to search on Google.</p>
+      </article>
+      <article class="card g">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#46c26a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 2 2 3-4"/></svg></span>
+        <h3 data-i18n="f5.t">Search suggestions</h3>
+        <p data-i18n="f5.d">Typing plain text opens a Chrome-style list with your saved searches and live Google suggestions. Pick with ↑/↓, Enter or a tap; Esc closes it.</p>
+      </article>
+      <article class="card b">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="13" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg></span>
+        <h3 data-i18n="f6.t">Select and copy text</h3>
+        <p data-i18n="f6.d">Long-press to select, and use Mini Chrome's own Copy / Select all / Paste bar — no fighting with the system text menu.</p>
+      </article>
+      <article class="card y">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbc05" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg></span>
+        <h3 data-i18n="f7.t">Transfers panel</h3>
+        <p data-i18n="f7.d">Downloads are handled by Android and listed in the Transfers panel: icon, name, size or progress, Open, Remove, Open folder and Clear list.</p>
+      </article>
+      <article class="card r">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="M11 11 20 3m-4 1 3 3m-6 0 3 3"/></svg></span>
+        <h3 data-i18n="f8.t">Passwords and logins</h3>
+        <p data-i18n="f8.d">An encrypted password manager (AES-GCM with the Android Keystore) fills and saves logins, so signing in on a floating window is less typing.</p>
+      </article>
+      <article class="card g">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#46c26a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="10" rx="4.5"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r="1" fill="#46c26a"/><circle cx="18.5" cy="13.2" r="1" fill="#46c26a"/></svg></span>
+        <h3 data-i18n="f9.t">Gamepad support</h3>
+        <p data-i18n="f9.d">A controller works as a mouse with an on-screen cursor, and an optional accessibility service lets START open the window from anywhere.</p>
+      </article>
+      <article class="card b">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-3.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.6 3.5L20 15"/><path d="M20 19v-4h-4"/></svg></span>
+        <h3 data-i18n="f10.t">Rotation-safe</h3>
+        <p data-i18n="f10.d">Turn the phone — for example entering a Roblox game in landscape — and every window is refitted on screen without reloading the page.</p>
+      </article>
+      <article class="card y">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbc05" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg></span>
+        <h3 data-i18n="f11.t">File uploads, camera and mic</h3>
+        <p data-i18n="f11.d">Sites open Android's file picker (multiple files and camera capture included); camera and microphone work after your permission.</p>
+      </article>
+      <article class="card r">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 7.6 8 9 4.6-1.4 8-4.6 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h3 data-i18n="f12.t">Favorites and home page</h3>
+        <p data-i18n="f12.d">Favorites saved on the device, a home button and your choice of start page: Google, YouTube, Roblox or Wikipedia.</p>
+      </article>
     </div>
   </div>
 </section>
 
-<section id="download">
+<section class="block" id="screens">
   <div class="wrap">
-    <p class="eyebrow" data-i18n="download.eyebrow">Download</p>
-    <h2 data-i18n="download.title">Get Mini Chrome</h2>
-    <p class="sub" data-i18n="download.sub">All releases are debug-signed test builds, published as APK files on GitHub Releases. Updates install over older versions.</p>
+    <div class="head">
+      <p class="eyebrow" data-i18n="shots.eyebrow">Screenshots</p>
+      <h2 data-i18n="shots.title">A look at the floating window</h2>
+      <p class="sub" data-i18n="shots.sub">Illustrated mockups of what Mini Chrome looks like over your home screen and over other apps.</p>
+    </div>
+    <div class="shots">
+      <figure class="shot">
+        <img src="assets/shot-window.jpg" alt="Mini Chrome floating window over the Android home screen" width="720" height="900" loading="lazy">
+        <h3 data-i18n="shot1.t">One window over your apps</h3>
+        <p data-i18n="shot1.d">Drag it by the title bar, resize it from any edge and minimize it to a small floating bar.</p>
+      </figure>
+      <figure class="shot">
+        <img src="assets/shot-windows.jpg" alt="Two Mini Chrome windows with tabs at the same time" width="720" height="900" loading="lazy">
+        <h3 data-i18n="shot2.t">Up to 4 windows, 5 tabs each</h3>
+        <p data-i18n="shot2.d">Each window keeps its own tabs, size, position and mini bar, and comes back the same way next time.</p>
+      </figure>
+      <figure class="shot">
+        <img src="assets/shot-suggestions.jpg" alt="Chrome-style search suggestions in the Mini Chrome address bar" width="720" height="900" loading="lazy">
+        <h3 data-i18n="shot3.t">Chrome-style suggestions</h3>
+        <p data-i18n="shot3.d">Type plain text and pick from your saved searches or live Google suggestions with the arrow keys.</p>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="download">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow" data-i18n="download.eyebrow">Download</p>
+      <h2 data-i18n="download.title">Get Mini Chrome</h2>
+      <p class="sub" data-i18n="download.sub">All releases are debug-signed test builds, published as APK files on GitHub Releases. Updates install over older versions.</p>
+    </div>
     <div class="dl">
       <div class="dl-main">
         <h3>Mini Chrome 2.3</h3>
-        <p data-i18n="download.latest">Latest release · 2026-12-30 · 144,179 bytes · Android 8.0+ · versionCode 6</p>
+        <div class="meta">
+          <span class="tag green" data-i18n="download.latest">Latest release</span>
+          <span class="tag">2026-12-30</span>
+          <span class="tag">144,179 bytes</span>
+          <span class="tag">Android 8.0+</span>
+          <span class="tag">versionCode 6</span>
+        </div>
         <div class="cta" style="margin-top:0">
-          <a class="btn primary" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+          <a class="btn primary big" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/latest" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
             <span data-i18n="download.btn">Download MiniChrome-v2.3-debug.apk</span>
           </a>
-          <a class="btn" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases" data-i18n="download.all">All releases</a>
+          <a class="btn" href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases" rel="noopener" data-i18n="download.all">All releases</a>
         </div>
       </div>
-      <div class="card">
-        <h3 style="margin-top:0" data-i18n="install.title">How to install</h3>
-        <ol class="steps" style="margin-top:14px">
+      <div class="dl-side">
+        <h3 data-i18n="install.title">How to install</h3>
+        <ol class="steps">
           <li data-i18n="install.s1"><b>Download</b> the APK on your phone.</li>
           <li data-i18n="install.s2"><b>Open it</b> and allow "Install unknown apps" for the app you downloaded it with.</li>
           <li data-i18n="install.s3"><b>Tap Install.</b> Android may ask for one extra confirmation because the APK is debug-signed.</li>
@@ -213,58 +416,76 @@
         </ol>
       </div>
     </div>
+    <div class="warn">
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+        <span data-i18n="warn.1">Unofficial, fan-made app. Not affiliated with, endorsed by or connected to Google or Chrome.</span>
+      </div>
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+        <span data-i18n="warn.2">Debug-signed APK: Android will warn you and may ask for an extra confirmation before installing.</span>
+      </div>
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+        <span data-i18n="warn.3">Requires Android 8.0 or newer, and "Display over other apps" permission for the floating window.</span>
+      </div>
+    </div>
   </div>
 </section>
 
-<section id="changelog">
+<section class="block" id="changelog">
   <div class="wrap">
-    <p class="eyebrow" data-i18n="changelog.eyebrow">Changelog</p>
-    <h2 data-i18n="changelog.title">What's new in each version</h2>
-    <p class="sub"><span data-i18n="changelog.sub">Short summary below — the complete, itemized history is in</span> <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
-    <div class="tl">
-      <article class="rel">
-        <header><h3>2.3</h3><span class="tag" data-i18n="changelog.latest">Latest</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.3">Release notes</a></header>
+    <div class="head">
+      <p class="eyebrow" data-i18n="changelog.eyebrow">Changelog</p>
+      <h2 data-i18n="changelog.title">What's new in each version</h2>
+      <p class="sub"><span data-i18n="changelog.sub">Short summary below — the complete, itemized history is in</span> <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/CHANGELOG.md" rel="noopener">CHANGELOG.md</a>.</p>
+    </div>
+    <div class="rels">
+      <article class="rel latest">
+        <header><h3>2.3</h3><span class="tag green" data-i18n="changelog.latest">Latest</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.3" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel23"></ul>
       </article>
       <article class="rel">
-        <header><h3>2.2</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.2">Release notes</a></header>
+        <header><h3>2.2</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.2" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel22"></ul>
       </article>
       <article class="rel">
-        <header><h3>2.1</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.1">Release notes</a></header>
+        <header><h3>2.1</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.1" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel21"></ul>
       </article>
       <article class="rel">
-        <header><h3>2.0</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.0">Release notes</a></header>
+        <header><h3>2.0</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v2.0" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel20"></ul>
       </article>
       <article class="rel">
-        <header><h3>1.1</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v1.1">Release notes</a></header>
+        <header><h3>1.1</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-30</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v1.1" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel11"></ul>
       </article>
       <article class="rel">
-        <header><h3>1.0</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-29</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v1.0">Release notes</a></header>
+        <header><h3>1.0</h3><span class="tag pre" data-i18n="changelog.prerelease">Pre-release</span><time>2026-12-29</time><a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases/tag/v1.0" rel="noopener" data-i18n="changelog.notes">Release notes</a></header>
         <ul data-i18n-list="rel10"></ul>
       </article>
     </div>
   </div>
 </section>
 
-<section id="build">
+<section class="block" id="build">
   <div class="wrap">
-    <p class="eyebrow" data-i18n="build.eyebrow">Open source</p>
-    <h2 data-i18n="build.title">Build it yourself</h2>
-    <p class="sub" data-i18n="build.sub">No Gradle and no Android Studio needed: build.sh runs aapt2, javac, R8, aapt2 optimize, zipalign and apksigner directly. The GitHub Actions workflow builds the APK on every push.</p>
+    <div class="head">
+      <p class="eyebrow" data-i18n="build.eyebrow">Open source</p>
+      <h2 data-i18n="build.title">Build it yourself</h2>
+      <p class="sub" data-i18n="build.sub">No Gradle and no Android Studio needed: build.sh runs aapt2, javac, R8, aapt2 optimize, zipalign and apksigner directly. The GitHub Actions workflow builds the APK on every push.</p>
+    </div>
     <div class="build">
       <div>
 <pre><code>git clone https://github.com/AGuyThatMakeVMs/Mini-Chrome.git
 cd Mini-Chrome
 ./build.sh</code></pre>
-        <p class="small" data-i18n="build.out">The APK is written next to the project folder as ../MiniChrome-v2.3-debug.apk. Use OUT=/path/app.apk ./build.sh to choose another path.</p>
+        <p class="note" data-i18n="build.out">The APK is written next to the project folder as ../MiniChrome-v2.3-debug.apk. Use OUT=/path/app.apk ./build.sh to choose another path.</p>
       </div>
       <div class="card">
         <h3 style="margin-top:0" data-i18n="build.req">Requirements</h3>
-        <ul style="margin-top:10px">
+        <ul>
           <li data-i18n="build.r1">JDK 11 or newer (javac, keytool, java)</li>
           <li data-i18n="build.r2">Android SDK platform android-35</li>
           <li data-i18n="build.r3">Android build-tools 35.0.0 (aapt2, d8, zipalign, apksigner) and cmdline-tools with r8.jar (d8 fallback)</li>
@@ -278,123 +499,146 @@ cd Mini-Chrome
 </main>
 
 <footer>
-  <div class="wrap">
-    <p data-i18n="footer.disclaimer">Mini Chrome is an unofficial, fan-made app and is not affiliated with, endorsed by or connected to Google, Chrome, Roblox or Supreme Values. "Chrome" and the Chrome logo are trademarks of Google LLC.</p>
-    <p><span data-i18n="footer.made">Made by AGuyThatMakeVMs (TheDarkOne)</span> · <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome">Source</a></p>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26"><span>Mini Chrome</span></a>
+      <p data-i18n="footer.disclaimer">Mini Chrome is an unofficial, fan-made app and is not affiliated with, endorsed by or connected to Google, Chrome, Roblox or Supreme Values. "Chrome" and the Chrome logo are trademarks of Google LLC.</p>
+      <p data-i18n="footer.made">Made by AGuyThatMakeVMs (TheDarkOne)</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.project">Project</h4>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome" rel="noopener">GitHub</a>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/releases" rel="noopener" data-i18n="footer.releases">Releases</a>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/CHANGELOG.md" rel="noopener">CHANGELOG.md</a>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/LICENSE" rel="noopener" data-i18n="footer.license">MIT License</a>
+    </div>
+    <div>
+      <h4 data-i18n="footer.docs">Docs</h4>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/README.md" rel="noopener">README</a>
+      <a href="https://github.com/AGuyThatMakeVMs/Mini-Chrome/blob/main/docs/LEIA-ME.md" rel="noopener">Guia em português</a>
+      <a href="https://aguythatmakevms.github.io/Mini-Chrome/" rel="noopener">GitHub Pages mirror</a>
+    </div>
   </div>
 </footer>
 
 <script>
 const I18N = {
   en: {
-    "nav.features":"Features","nav.download":"Download","nav.changelog":"Changelog","nav.build":"Build",
-    "hero.title":"A browser in a floating window, on top of your apps.",
+    "meta.title":"Mini Chrome — a floating browser window for Android",
+    "meta.description":"Mini Chrome is a tiny unofficial Android browser that opens in a draggable, resizable Chrome-style window on top of your other apps. Free, MIT licensed, ~141 KB.",
+    "nav.features":"Features","nav.screens":"Screenshots","nav.download":"Download","nav.changelog":"Changelog","nav.build":"Build",
+    "hero.title":"A browser in a <span class=\"grad\">floating window</span>, on top of your apps.",
     "hero.lead":"Mini Chrome opens a Chrome-style window over the Android home screen and over whatever you are using. Drag it, resize it, keep up to 5 tabs, open up to 4 windows at once, minimize it to a small floating bar and bring it back whenever you want.",
-    "hero.download":"Download APK v2.3",
+    "hero.download":"Download APK v2.3","hero.github":"View source",
     "hero.small":"Free and open source (MIT). Debug-signed test build. No ads, no analytics, no accounts.",
+    "hero.chip1":"Floats over any app","hero.chip2":"Resize from any edge",
+    "stats.s1":"APK size","stats.s2":"Tabs / window","stats.s3":"Windows open","stats.s4":"Android version",
     "features.eyebrow":"Features",
     "features.title":"A tiny window that behaves like a browser",
     "features.sub":"Everything is built with the Android SDK only — no third-party libraries — and R8 minification keeps the whole app at about 141 KB.",
-    "f1.t":"Floating Chrome-style window",
-    "f1.d":"Title bar with minimize, maximize and close, drag by the title, double-tap to maximize and resize from every edge or the corner grip.",
-    "f2.t":"Up to 4 windows, 5 tabs each",
-    "f2.d":"Each window has its own tabs, position, size, mini bar and saved session. Open tabs, the active tab and the geometry come back next time.",
-    "f3.t":"Chrome-style address bar",
-    "f3.d":"Lock or globe icon, voice search, Google Lens and favorites star. Type a domain to open it, or any other text to search on Google with Chrome-style suggestions.",
-    "f4.t":"File uploads, camera and microphone",
-    "f4.d":"Sites open Android's file picker (multiple files and camera capture included); chosen files are copied and served by the app itself. Camera and microphone work after your permission.",
-    "f5.t":"Gamepad and accessibility",
-    "f5.d":"A controller works as a mouse with an on-screen cursor. An optional accessibility service lets START open the window from anywhere.",
-    "f6.t":"Transfers, passwords and copying",
-    "f6.d":"A Transfers panel for downloads, an encrypted password manager that fills and saves logins, and Mini Chrome's own Copy / Select all bar.",
-    "download.eyebrow":"Download",
-    "download.title":"Get Mini Chrome",
+    "f1.t":"Resizable floating window","f1.d":"Title bar with minimize, maximize and close, drag by the title, double-tap to maximize and resize from every edge or the corner grip.",
+    "f2.t":"Up to 4 windows at once","f2.d":"Each window has its own tabs, position, size, mini bar and saved session. Open another from the menu or the start screen; closing one keeps the rest.",
+    "f3.t":"5 tabs per window","f3.d":"A tab strip with favicons, page titles and a + button. The active tab, the open tabs and the window geometry come back next time.",
+    "f4.t":"Chrome-style address bar","f4.d":"Lock or globe icon, voice search, Google Lens and favorites star. Type a domain to open it, or any other text to search on Google.",
+    "f5.t":"Search suggestions","f5.d":"Typing plain text opens a Chrome-style list with your saved searches and live Google suggestions. Pick with ↑/↓, Enter or a tap; Esc closes it.",
+    "f6.t":"Select and copy text","f6.d":"Long-press to select, and use Mini Chrome's own Copy / Select all / Paste bar — no fighting with the system text menu.",
+    "f7.t":"Transfers panel","f7.d":"Downloads are handled by Android and listed in the Transfers panel: icon, name, size or progress, Open, Remove, Open folder and Clear list.",
+    "f8.t":"Passwords and logins","f8.d":"An encrypted password manager (AES-GCM with the Android Keystore) fills and saves logins, so signing in on a floating window is less typing.",
+    "f9.t":"Gamepad support","f9.d":"A controller works as a mouse with an on-screen cursor, and an optional accessibility service lets START open the window from anywhere.",
+    "f10.t":"Rotation-safe","f10.d":"Turn the phone — for example entering a Roblox game in landscape — and every window is refitted on screen without reloading the page.",
+    "f11.t":"File uploads, camera and mic","f11.d":"Sites open Android's file picker (multiple files and camera capture included); camera and microphone work after your permission.",
+    "f12.t":"Favorites and home page","f12.d":"Favorites saved on the device, a home button and your choice of start page: Google, YouTube, Roblox or Wikipedia.",
+    "shots.eyebrow":"Screenshots","shots.title":"A look at the floating window",
+    "shots.sub":"Illustrated mockups of what Mini Chrome looks like over your home screen and over other apps.",
+    "shot1.t":"One window over your apps","shot1.d":"Drag it by the title bar, resize it from any edge and minimize it to a small floating bar.",
+    "shot2.t":"Up to 4 windows, 5 tabs each","shot2.d":"Each window keeps its own tabs, size, position and mini bar, and comes back the same way next time.",
+    "shot3.t":"Chrome-style suggestions","shot3.d":"Type plain text and pick from your saved searches or live Google suggestions with the arrow keys.",
+    "download.eyebrow":"Download","download.title":"Get Mini Chrome",
     "download.sub":"All releases are debug-signed test builds, published as APK files on GitHub Releases. Updates install over older versions.",
-    "download.latest":"Latest release · 2026-12-30 · 144,179 bytes · Android 8.0+ · versionCode 6",
-    "download.btn":"Download MiniChrome-v2.3-debug.apk",
-    "download.all":"All releases",
+    "download.latest":"Latest release","download.btn":"Download MiniChrome-v2.3-debug.apk","download.all":"All releases",
     "install.title":"How to install",
     "install.s1":"<b>Download</b> the APK on your phone.",
     "install.s2":"<b>Open it</b> and allow \"Install unknown apps\" for the app you downloaded it with.",
     "install.s3":"<b>Tap Install.</b> Android may ask for one extra confirmation because the APK is debug-signed.",
     "install.s4":"<b>Open Mini Chrome</b>, choose your language, allow \"Display over other apps\" and tap Start.",
-    "changelog.eyebrow":"Changelog",
-    "changelog.title":"What's new in each version",
+    "warn.1":"Unofficial, fan-made app. Not affiliated with, endorsed by or connected to Google or Chrome.",
+    "warn.2":"Debug-signed APK: Android will warn you and may ask for an extra confirmation before installing.",
+    "warn.3":"Requires Android 8.0 or newer, and \"Display over other apps\" permission for the floating window.",
+    "changelog.eyebrow":"Changelog","changelog.title":"What's new in each version",
     "changelog.sub":"Short summary below — the complete, itemized history is in",
-    "changelog.latest":"Latest",
-    "changelog.prerelease":"Pre-release",
+    "changelog.latest":"Latest","changelog.prerelease":"Pre-release","changelog.notes":"Release notes",
     "rel23":["Event-driven rotation check (5 s fallback only while a window exists and the screen is on) and WebViews paused when the screen turns off.","Transfers panel updates only the row that changed and polls only while a download is running.","One shared 3-thread background pool for suggestions, passwords and file pruning; in-memory caches for history, downloads and passwords.","Large uploads (over 64 KB) are copied in the background with a progress notice; closed tabs and popups destroy their WebView.","R8 minification and resource shrinking: the APK drops from 165 KB to 141 KB (144,179 bytes) with no feature removed."],
     "rel22":["Up to 4 floating windows at once, each with its own tabs (5 per window), geometry, mini bar and saved session.","Rotation fixed: windows stay on screen and keep the page when the phone turns.","File uploads fixed: chosen files are copied and served by the app's own provider, and the window comes back after the picker.","Chrome-style search suggestions in the address bar (history plus live Google suggestions).","Transfers panel for downloads and an encrypted password manager (AES-GCM with the Android Keystore).","Google sign-in opens in the system browser; new Select text menu item and more reliable long-press copying."],
     "rel21":["File uploads from websites: Android's file picker opens from the floating window and returns the chosen file(s) to the site.","Camera and microphone for websites after your Android permission, e.g. voice chat.","Select and copy text with Mini Chrome's own Copy / Select all / Paste bar.","Controller handling revised (all buttons through the service, SELECT focuses the address bar, Z/RZ axes) and a hidden diagnostics panel."],
     "rel20":["Rewrite: Mini Chrome became only a floating browser window — the MM2 values panel, bubble and crosshair were removed.","Start screen with first-run setup, language picker and home page choice.","Tabs (up to 5), favorites, Chrome-style address bar with voice search and Lens, error page and downloads.","Animations, floating mini bar, close confirmation, controller support and an optional accessibility service.","APK shrank from about 2.9 MB to 117 KB."],
     "rel11":["Start screen with a two-step setup to get the floating bubble working.","Language picker on first run: Português (Brasil), English, Español, with translated panels and notifications."],
     "rel10":["First build: floating bubble, offline MM2 values panel (293 items), trade comparison, crosshair overlay and a mini browser window with tabs."],
-    "build.eyebrow":"Open source",
-    "build.title":"Build it yourself",
+    "build.eyebrow":"Open source","build.title":"Build it yourself",
     "build.sub":"No Gradle and no Android Studio needed: build.sh runs aapt2, javac, R8, aapt2 optimize, zipalign and apksigner directly. The GitHub Actions workflow builds the APK on every push.",
     "build.out":"The APK is written next to the project folder as ../MiniChrome-v2.3-debug.apk. Use OUT=/path/app.apk ./build.sh to choose another path.",
     "build.req":"Requirements",
-    "build.r1":"JDK 11 or newer (javac, keytool, java)",
-    "build.r2":"Android SDK platform android-35",
-    "build.r3":"Android build-tools 35.0.0 (aapt2, d8, zipalign, apksigner) and cmdline-tools with r8.jar (d8 fallback)",
-    "build.r4":"zip, unzip and bash (Linux, macOS or WSL)",
+    "build.r1":"JDK 11 or newer (javac, keytool, java)","build.r2":"Android SDK platform android-35",
+    "build.r3":"Android build-tools 35.0.0 (aapt2, d8, zipalign, apksigner) and cmdline-tools with r8.jar (d8 fallback)","build.r4":"zip, unzip and bash (Linux, macOS or WSL)",
     "footer.disclaimer":"Mini Chrome is an unofficial, fan-made app and is not affiliated with, endorsed by or connected to Google, Chrome, Roblox or Supreme Values. \"Chrome\" and the Chrome logo are trademarks of Google LLC.",
-    "footer.made":"Made by AGuyThatMakeVMs (TheDarkOne)"
+    "footer.made":"Made by AGuyThatMakeVMs (TheDarkOne)","footer.project":"Project","footer.docs":"Docs","footer.releases":"Releases","footer.license":"MIT License"
   },
   pt: {
-    "nav.features":"Recursos","nav.download":"Baixar","nav.changelog":"Mudanças","nav.build":"Compilar",
-    "hero.title":"Um navegador em janela flutuante, por cima dos seus apps.",
+    "meta.title":"Mini Chrome — um navegador em janela flutuante para Android",
+    "meta.description":"O Mini Chrome é um navegador Android pequeno e não oficial que abre em uma janela estilo Chrome arrastável e redimensionável por cima dos seus apps. Grátis, licença MIT, ~141 KB.",
+    "nav.features":"Recursos","nav.screens":"Capturas","nav.download":"Baixar","nav.changelog":"Mudanças","nav.build":"Compilar",
+    "hero.title":"Um navegador em <span class=\"grad\">janela flutuante</span>, por cima dos seus apps.",
     "hero.lead":"O Mini Chrome abre uma janela no estilo Chrome sobre a tela inicial do Android e sobre o app que você estiver usando. Arraste, redimensione, mantenha até 5 abas, abra até 4 janelas ao mesmo tempo, minimize para uma barrinha flutuante e traga de volta quando quiser.",
-    "hero.download":"Baixar APK v2.3",
+    "hero.download":"Baixar APK v2.3","hero.github":"Ver código",
     "hero.small":"Gratuito e de código aberto (MIT). Build de teste assinado em debug. Sem anúncios, sem analytics, sem contas.",
-    "features.eyebrow":"Recursos",
-    "features.title":"Uma janelinha que se comporta como navegador",
+    "hero.chip1":"Flutua sobre qualquer app","hero.chip2":"Redimensione por qualquer borda",
+    "stats.s1":"Tamanho do APK","stats.s2":"Abas por janela","stats.s3":"Janelas abertas","stats.s4":"Versão do Android",
+    "features.eyebrow":"Recursos","features.title":"Uma janelinha que se comporta como navegador",
     "features.sub":"Tudo é feito só com o SDK do Android — sem bibliotecas de terceiros — e a minificação com R8 mantém o app inteiro em cerca de 141 KB.",
-    "f1.t":"Janela flutuante estilo Chrome",
-    "f1.d":"Barra de título com minimizar, maximizar e fechar, arrastar pelo título, duplo toque para maximizar e redimensionar por qualquer borda ou pelo canto.",
-    "f2.t":"Até 4 janelas, 5 abas cada",
-    "f2.d":"Cada janela tem abas, posição, tamanho, barrinha e sessão próprios. As abas abertas, a aba ativa e a geometria voltam na próxima vez.",
-    "f3.t":"Barra de endereço estilo Chrome",
-    "f3.d":"Cadeado ou globo, pesquisa por voz, Google Lens e estrela de favoritos. Digite um domínio para abrir ou qualquer texto para pesquisar no Google com sugestões estilo Chrome.",
-    "f4.t":"Envio de arquivos, câmera e microfone",
-    "f4.d":"Os sites abrem o seletor de arquivos do Android (vários arquivos e câmera incluídos); os arquivos escolhidos são copiados e entregues pelo próprio app. Câmera e microfone funcionam com a sua permissão.",
-    "f5.t":"Controle e acessibilidade",
-    "f5.d":"Um controle funciona como mouse com cursor na tela. Um serviço de acessibilidade opcional deixa o START abrir a janela de qualquer lugar.",
-    "f6.t":"Transferências, senhas e cópia",
-    "f6.d":"Painel de Transferências para downloads, gerenciador de senhas criptografado que preenche e salva logins, e a barra própria Copiar / Selecionar tudo.",
-    "download.eyebrow":"Download",
-    "download.title":"Baixe o Mini Chrome",
+    "f1.t":"Janela flutuante redimensionável","f1.d":"Barra de título com minimizar, maximizar e fechar, arrastar pelo título, duplo toque para maximizar e redimensionar por qualquer borda ou pelo canto.",
+    "f2.t":"Até 4 janelas ao mesmo tempo","f2.d":"Cada janela tem abas, posição, tamanho, barrinha e sessão próprios. Abra outra pelo menu ou pela tela inicial; fechar uma mantém as outras.",
+    "f3.t":"5 abas por janela","f3.d":"Faixa de abas com favicons, título da página e botão +. A aba ativa, as abas abertas e o tamanho da janela voltam na próxima vez.",
+    "f4.t":"Barra de endereço estilo Chrome","f4.d":"Cadeado ou globo, pesquisa por voz, Google Lens e estrela de favoritos. Digite um domínio para abrir ou qualquer texto para pesquisar no Google.",
+    "f5.t":"Sugestões de pesquisa","f5.d":"Ao digitar texto comum aparece uma lista estilo Chrome com suas buscas salvas e sugestões do Google ao vivo. Escolha com ↑/↓, Enter ou toque; Esc fecha.",
+    "f6.t":"Selecionar e copiar texto","f6.d":"Toque longo para selecionar e use a barra própria Copiar / Selecionar tudo / Colar — sem brigar com o menu de texto do sistema.",
+    "f7.t":"Painel de Transferências","f7.d":"Os downloads são feitos pelo Android e listados no painel de Transferências: ícone, nome, tamanho ou progresso, Abrir, Remover, Abrir pasta e Limpar lista.",
+    "f8.t":"Senhas e logins","f8.d":"Um gerenciador de senhas criptografado (AES-GCM com Android Keystore) preenche e salva logins, para entrar em sites na janela flutuante sem digitar tudo.",
+    "f9.t":"Suporte a controle","f9.d":"Um controle funciona como mouse com cursor na tela, e um serviço de acessibilidade opcional deixa o START abrir a janela de qualquer lugar.",
+    "f10.t":"Seguro na rotação","f10.d":"Vire o celular — por exemplo ao entrar em um jogo do Roblox na horizontal — e todas as janelas se reajustam à tela sem recarregar a página.",
+    "f11.t":"Envio de arquivos, câmera e microfone","f11.d":"Os sites abrem o seletor de arquivos do Android (vários arquivos e câmera incluídos); câmera e microfone funcionam com a sua permissão.",
+    "f12.t":"Favoritos e página inicial","f12.d":"Favoritos salvos no aparelho, botão de início e escolha da página inicial: Google, YouTube, Roblox ou Wikipedia.",
+    "shots.eyebrow":"Capturas","shots.title":"Uma olhada na janela flutuante",
+    "shots.sub":"Ilustrações de como o Mini Chrome aparece sobre a tela inicial e sobre outros apps.",
+    "shot1.t":"Uma janela por cima dos seus apps","shot1.d":"Arraste pela barra de título, redimensione por qualquer borda e minimize para uma barrinha flutuante.",
+    "shot2.t":"Até 4 janelas, 5 abas cada","shot2.d":"Cada janela guarda suas abas, tamanho, posição e barrinha, e volta igual na próxima vez.",
+    "shot3.t":"Sugestões estilo Chrome","shot3.d":"Digite texto comum e escolha entre suas buscas salvas ou sugestões do Google ao vivo com as setas.",
+    "download.eyebrow":"Baixar","download.title":"Baixe o Mini Chrome",
     "download.sub":"Todas as versões são builds de teste assinados em debug, publicados como APK no GitHub Releases. Atualizações instalam por cima das versões antigas.",
-    "download.latest":"Última versão · 2026-12-30 · 144.179 bytes · Android 8.0+ · versionCode 6",
-    "download.btn":"Baixar MiniChrome-v2.3-debug.apk",
-    "download.all":"Todas as versões",
+    "download.latest":"Última versão","download.btn":"Baixar MiniChrome-v2.3-debug.apk","download.all":"Todas as versões",
     "install.title":"Como instalar",
     "install.s1":"<b>Baixe</b> o APK no celular.",
     "install.s2":"<b>Abra o arquivo</b> e permita \"Instalar apps desconhecidos\" para o app de onde ele veio.",
     "install.s3":"<b>Toque em Instalar.</b> O Android pode pedir uma confirmação extra porque o APK é assinado em debug.",
     "install.s4":"<b>Abra o Mini Chrome</b>, escolha o idioma, permita \"Sobrepor a outros apps\" e toque em Iniciar.",
-    "changelog.eyebrow":"Mudanças",
-    "changelog.title":"O que mudou em cada versão",
+    "warn.1":"App não oficial, feito por fãs. Sem ligação, endosso ou vínculo com Google ou Chrome.",
+    "warn.2":"APK assinado em debug: o Android vai avisar e pode pedir uma confirmação extra antes de instalar.",
+    "warn.3":"Requer Android 8.0 ou mais novo e a permissão \"Sobrepor a outros apps\" para a janela flutuante.",
+    "changelog.eyebrow":"Mudanças","changelog.title":"O que mudou em cada versão",
     "changelog.sub":"Resumo abaixo — o histórico completo, item por item, está no",
-    "changelog.latest":"Atual",
-    "changelog.prerelease":"Pré-versão",
+    "changelog.latest":"Atual","changelog.prerelease":"Pré-versão","changelog.notes":"Notas da versão",
     "rel23":["Verificação de rotação por eventos (fallback de 5 s só com janela aberta e tela ligada) e WebViews pausadas quando a tela apaga.","O painel de Transferências atualiza só a linha que mudou e verifica só enquanto há download em andamento.","Um pool único de 3 threads em segundo plano para sugestões, senhas e limpeza de arquivos; caches em memória para histórico, downloads e senhas.","Uploads grandes (acima de 64 KB) são copiados em segundo plano com aviso de progresso; abas fechadas e popups destroem o WebView.","Minificação com R8 e redução de recursos: o APK cai de 165 KB para 141 KB (144.179 bytes) sem remover nenhum recurso."],
     "rel22":["Até 4 janelas flutuantes ao mesmo tempo, cada uma com abas (5 por janela), posição, tamanho, barrinha e sessão próprios.","Rotação corrigida: as janelas continuam na tela e mantêm a página quando o celular deita.","Envio de arquivos corrigido: os arquivos escolhidos são copiados e entregues por um provedor próprio do app, e a janela volta depois do seletor.","Sugestões de pesquisa estilo Chrome na barra de endereço (histórico + sugestões do Google ao vivo).","Painel de Transferências para downloads e gerenciador de senhas criptografado (AES-GCM com Android Keystore).","Login do Google abre no navegador do sistema; novo item Selecionar texto no menu e cópia por toque longo mais confiável."],
     "rel21":["Envio de arquivos para sites: o seletor do Android abre pela janela flutuante e devolve o(s) arquivo(s) escolhido(s) ao site.","Câmera e microfone para sites depois da permissão do Android, ex.: conversa por voz.","Selecionar e copiar texto com a barra própria Copiar / Selecionar tudo / Colar.","Controle revisado (todos os botões pelo serviço, SELECT foca a barra de endereço, eixos Z/RZ) e painel de diagnóstico oculto."],
     "rel20":["Reescrita: o Mini Chrome virou só navegador em janela flutuante — painel de valores MM2, bolinha e mira foram removidos.","Tela inicial com configuração de primeiro acesso, escolha de idioma e página inicial.","Abas (até 5), favoritos, barra de endereço estilo Chrome com voz e Lens, página de erro e downloads.","Animações, barrinha flutuante ao minimizar, confirmação de fechar, suporte a controle e serviço de acessibilidade opcional.","O APK caiu de cerca de 2,9 MB para 117 KB."],
     "rel11":["Tela inicial com configuração em 2 passos para deixar a bolinha flutuante funcionando.","Escolha de idioma no primeiro acesso: Português (Brasil), English, Español, com painéis e notificações traduzidos."],
     "rel10":["Primeira versão: bolinha flutuante, painel de valores MM2 offline (293 itens), comparação de trocas, mira e uma janela de navegador com abas."],
-    "build.eyebrow":"Código aberto",
-    "build.title":"Compile você mesmo",
+    "build.eyebrow":"Código aberto","build.title":"Compile você mesmo",
     "build.sub":"Sem Gradle e sem Android Studio: o build.sh roda aapt2, javac, R8, aapt2 optimize, zipalign e apksigner direto. O workflow do GitHub Actions compila o APK a cada push.",
     "build.out":"O APK é gerado ao lado da pasta do projeto como ../MiniChrome-v2.3-debug.apk. Use OUT=/caminho/app.apk ./build.sh para escolher outro destino.",
     "build.req":"Requisitos",
-    "build.r1":"JDK 11 ou mais novo (javac, keytool, java)",
-    "build.r2":"Android SDK com a plataforma android-35",
-    "build.r3":"Android build-tools 35.0.0 (aapt2, d8, zipalign, apksigner) and cmdline-tools with r8.jar (d8 fallback)",
-    "build.r4":"zip, unzip e bash (Linux, macOS ou WSL)",
+    "build.r1":"JDK 11 ou mais novo (javac, keytool, java)","build.r2":"Android SDK com a plataforma android-35",
+    "build.r3":"Android build-tools 35.0.0 (aapt2, d8, zipalign, apksigner) e cmdline-tools com r8.jar (alternativa via d8)","build.r4":"zip, unzip e bash (Linux, macOS ou WSL)",
     "footer.disclaimer":"O Mini Chrome é um app não oficial, feito por fãs, sem ligação com Google, Chrome, Roblox ou Supreme Values. \"Chrome\" e o logotipo do Chrome são marcas da Google LLC.",
-    "footer.made":"Feito por AGuyThatMakeVMs (TheDarkOne)"
+    "footer.made":"Feito por AGuyThatMakeVMs (TheDarkOne)","footer.project":"Projeto","footer.docs":"Documentação","footer.releases":"Versões","footer.license":"Licença MIT"
   }
 };
 
@@ -409,6 +653,9 @@ function setLang(lang){
     const v = dict[el.getAttribute('data-i18n-list')];
     if (Array.isArray(v)) el.innerHTML = v.map(x => '<li>' + x + '</li>').join('');
   });
+  if (dict['meta.title']) document.title = dict['meta.title'];
+  const md = document.querySelector('meta[name="description"]');
+  if (md && dict['meta.description']) md.setAttribute('content', dict['meta.description']);
   document.getElementById('btn-en').classList.toggle('on', lang !== 'pt');
   document.getElementById('btn-pt').classList.toggle('on', lang === 'pt');
   try { localStorage.setItem('mc-lang', lang); } catch(e) {}
@@ -418,7 +665,7 @@ function setLang(lang){
   let saved = null;
   try { saved = localStorage.getItem('mc-lang'); } catch(e) {}
   if (!saved) saved = (navigator.language || '').toLowerCase().startsWith('pt') ? 'pt' : 'en';
-  setLang(saved);
+  setLang(saved === 'pt' ? 'pt' : 'en');
 })();
 </script>
 </body>
